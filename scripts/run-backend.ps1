@@ -35,6 +35,15 @@ if (-not (Test-Path $VenvPython)) {
 
 & $VenvPython -m pip install -r backend\requirements.txt
 
+$BackendPort = if ($env:BACKEND_PORT) { [int]$env:BACKEND_PORT } else { 8000 }
+$PortOwner = Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort $BackendPort -ErrorAction SilentlyContinue |
+  Select-Object -First 1
+if ($PortOwner) {
+  $Process = Get-Process -Id $PortOwner.OwningProcess -ErrorAction SilentlyContinue
+  $ProcessLabel = if ($Process) { "$($Process.ProcessName) (PID $($Process.Id))" } else { "PID $($PortOwner.OwningProcess)" }
+  throw "127.0.0.1:$BackendPort 는 이미 $ProcessLabel 이 사용 중입니다. 기존 서버를 종료하거나 `$env:BACKEND_PORT=8001; powershell -ExecutionPolicy Bypass -File scripts\run-backend.ps1 처럼 다른 포트를 지정하세요."
+}
+
 Set-Location (Join-Path $PSScriptRoot "..\backend")
 $env:PYTHONPATH = "..\ai;."
-& $VenvPython -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+& $VenvPython -m uvicorn app.main:app --host 127.0.0.1 --port $BackendPort

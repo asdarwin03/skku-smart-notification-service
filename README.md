@@ -29,6 +29,13 @@ powershell -ExecutionPolicy Bypass -File scripts\run-backend.ps1
 
 The script creates `.venv`, installs `backend/requirements.txt`, and runs Uvicorn with the virtual environment Python. This avoids accidentally using the Windows Store Python launcher.
 
+If port `8000` is already in use, either stop the existing backend process or run on another port:
+
+```powershell
+$env:BACKEND_PORT=8001
+powershell -ExecutionPolicy Bypass -File scripts\run-backend.ps1
+```
+
 Manual:
 
 ```powershell
