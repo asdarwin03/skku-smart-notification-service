@@ -1,0 +1,314 @@
+import { Bell, Bookmark, BookmarkCheck, ChevronLeft, Home, Search, Settings, User, Tags, School, SlidersHorizontal } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { request } from "./api";
+
+const defaultNotification = { enabled: true, tag_filters: ["AI"], dnd_start: "23:00", dnd_end: "07:00" };
+const tabs = [
+  ["feed", Home, "홈"],
+  ["search", Search, "검색"],
+  ["saved", Bookmark, "저장"],
+  ["mypage", User, "마이"]
+];
+
+function fmt(value) {
+  return value ? value.replaceAll("-", ".") : "마감 없음";
+}
+
+function App() {
+  const [token, setToken] = useState("");
+  const [user, setUser] = useState(null);
+  const [screen, setScreen] = useState("login");
+  const [previous, setPrevious] = useState("feed");
+  const [sources, setSources] = useState([]);
+  const [tags, setTags] = useState([]);
+  const [notices, setNotices] = useState([]);
+  const [saved, setSaved] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [query, setQuery] = useState("#AI & !장학금");
+  const [results, setResults] = useState([]);
+  const [message, setMessage] = useState("");
+  const [feedFilter, setFeedFilter] = useState("interest");
+
+  const authed = Boolean(token);
+
+  async function loadBase(nextToken = token) {
+    const [sourceData, tagData, me] = await Promise.all([
+      request("/sources", {}, nextToken),
+      request("/tags", {}, nextToken),
+      request("/me", {}, nextToken)
+    ]);
+    setSources(sourceData.items);
+    setTags(tagData.items);
+    setUser(me);
+  }
+
+  async function loadFeed(filter = feedFilter) {
+    if (!token) return;
+    const data = await request(`/notices?filter=${filter}`, {}, token);
+    setNotices(data.items);
+  }
+
+  async function loadSaved() {
+    const data = await request("/bookmarks", {}, token);
+    setSaved(data.items);
+  }
+
+  async function loadNotifications() {
+    const data = await request("/notifications", {}, token);
+    setNotifications(data.items);
+  }
+
+  async function login() {
+    try {
+      const data = await request("/auth/login", { method: "POST" });
+      setToken(data.token);
+      setUser(data.user);
+      await loadBase(data.token);
+      setScreen(data.is_new_user ? "profile" : "feed");
+    } catch (error) {
+      setMessage(error.message || "SSO 인증에 실패했습니다. 학교 계정 정보를 확인해주세요.");
+    }
+  }
+
+  useEffect(() => {
+    if (screen === "feed") loadFeed();
+    if (screen === "saved") loadSaved();
+    if (screen === "notiflist") loadNotifications();
+  }, [screen, feedFilter, token]);
+
+  async function openDetail(id) {
+    const detail = await request(`/notices/${id}`, {}, token);
+    setSelected(detail);
+    setPrevious(screen);
+    setScreen("detail");
+  }
+
+  async function toggleBookmark(id = selected?.id) {
+    await request(`/notices/${id}/bookmark`, { method: "POST" }, token);
+    await loadFeed();
+    await loadSaved();
+    if (selected?.id === id) setSelected(await request(`/notices/${id}`, {}, token));
+    setMessage("공지사항이 저장 상태로 변경되었습니다.");
+  }
+
+  async function toggleDeadlineAlert() {
+    try {
+      await request(`/notices/${selected.id}/deadline-alert`, { method: "POST" }, token);
+      setSelected(await request(`/notices/${selected.id}`, {}, token));
+    } catch (error) {
+      setMessage(error.message);
+    }
+  }
+
+  async function doSearch(text = query) {
+    try {
+      const data = await request(`/search?q=${encodeURIComponent(text)}`, {}, token);
+      setResults(data.items);
+      setQuery(text);
+      setScreen("results");
+    } catch (error) {
+      setMessage(error.message);
+    }
+  }
+
+  async function saveProfile(sourceIds, selectedTags, notificationSettings = defaultNotification) {
+    try {
+      const updated = await request(
+        "/me/profile",
+        { method: "PUT", body: JSON.stringify({ source_ids: sourceIds, tags: selectedTags, notification_settings: notificationSettings }) },
+        token
+      );
+      setUser(updated);
+      setMessage("프로필 설정이 완료되었습니다.");
+      setScreen("feed");
+    } catch (error) {
+      setMessage(error.message);
+    }
+  }
+
+  const shellTitle = useMemo(() => {
+    const titles = { feed: "SKKU:SNS", search: "통합 검색", results: "검색 결과", saved: "저장 공지", subscription: "구독 관리", tags: "태그 관리", notifications: "알림 설정", notiflist: "알림 목록", mypage: "마이페이지", appsettings: "앱 설정", detail: "공지 상세", profile: "초기 프로필 설정" };
+    return titles[screen] || "SKKU:SNS";
+  }, [screen]);
+
+  return (
+    <div className="page">
+      <div className="prototype-header">
+        <div>
+          <div className="prototype-title">SKKU:SNS - Full-stack Demo</div>
+          <div className="prototype-sub">SRS 기반 AI/Backend/Frontend 인터페이스</div>
+        </div>
+      </div>
+      <main className="phone-frame">
+        <div className="phone-notch" />
+        <section className="phone-screen">
+          {screen !== "login" && (
+            <>
+              <StatusBar />
+              <TopBar title={shellTitle} screen={screen} goBack={() => setScreen(previous)} goSearch={() => setScreen("search")} goNotifications={() => setScreen("notiflist")} />
+            </>
+          )}
+          {message && <button className="toast" onClick={() => setMessage("")}>{message}</button>}
+          <div className="content">
+            {screen === "login" && <Login onLogin={login} />}
+            {screen === "profile" && <Profile user={user} sources={sources} tags={tags} onSave={saveProfile} />}
+            {screen === "feed" && <Feed notices={notices} filter={feedFilter} setFilter={setFeedFilter} openDetail={openDetail} toggleBookmark={toggleBookmark} />}
+            {screen === "detail" && selected && <Detail notice={selected} toggleBookmark={toggleBookmark} toggleDeadlineAlert={toggleDeadlineAlert} />}
+            {screen === "search" && <SearchScreen query={query} setQuery={setQuery} tags={tags} doSearch={doSearch} />}
+            {screen === "results" && <NoticeList notices={results} openDetail={openDetail} toggleBookmark={toggleBookmark} empty="검색 결과가 없습니다." />}
+            {screen === "saved" && <NoticeList notices={saved} openDetail={openDetail} toggleBookmark={toggleBookmark} empty="저장한 공지가 없습니다." />}
+            {screen === "subscription" && <Subscription user={user} sources={sources} token={token} refresh={loadBase} setMessage={setMessage} />}
+            {screen === "tags" && <TagSettings user={user} tags={tags} token={token} refresh={loadBase} />}
+            {screen === "notifications" && <NotificationSettings user={user} token={token} refresh={loadBase} />}
+            {screen === "notiflist" && <NotificationList notifications={notifications} token={token} reload={loadNotifications} />}
+            {screen === "mypage" && <MyPage user={user} setScreen={setScreen} />}
+            {screen === "appsettings" && <AppSettings user={user} token={token} refresh={async () => { await loadBase(); await loadFeed(); }} />}
+          </div>
+          {authed && screen !== "profile" && screen !== "login" && <BottomNav current={screen} setScreen={setScreen} />}
+        </section>
+      </main>
+    </div>
+  );
+}
+
+function StatusBar() {
+  return <div className="status-bar"><span>13:23</span><span>LTE 82%</span></div>;
+}
+
+function TopBar({ title, screen, goBack, goSearch, goNotifications }) {
+  const canBack = !["feed", "search", "saved", "mypage"].includes(screen);
+  return (
+    <div className="topbar">
+      {canBack && <button className="icon-btn" onClick={goBack}><ChevronLeft size={20} /></button>}
+      <h1>{title}</h1>
+      <button className="icon-btn" onClick={goSearch}><Search size={19} /></button>
+      <button className="icon-btn" onClick={goNotifications}><Bell size={19} /><span className="dot" /></button>
+    </div>
+  );
+}
+
+function Login({ onLogin }) {
+  return (
+    <div className="login">
+      <div className="logo"><School size={34} /></div>
+      <h2>SKKU:SNS</h2>
+      <p>태그 기반 개인화 통합 공지 서비스</p>
+      <button className="primary" onClick={onLogin}>SKKU SSO로 로그인</button>
+      <small>학교 계정 인증 후 학번, 이름, 학과 정보가 자동 연동됩니다.</small>
+    </div>
+  );
+}
+
+function Profile({ user, sources, tags, onSave }) {
+  const [sourceIds, setSourceIds] = useState(user?.subscribed_sources || ["src-sw"]);
+  const [selectedTags, setSelectedTags] = useState(user?.subscribed_tags || ["AI"]);
+  const toggle = (value, list, setter) => setter(list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
+  return (
+    <div className="stack">
+      <Info user={user} />
+      <Section title="추가 구독 단과대학/학과">
+        <ChipGrid items={sources} selected={sourceIds} label={(item) => item.name} id={(item) => item.id} onToggle={(id) => toggle(id, sourceIds, setSourceIds)} />
+      </Section>
+      <Section title="관심 태그 선택">
+        <ChipGrid items={tags} selected={selectedTags} label={(item) => item} id={(item) => item} onToggle={(id) => toggle(id, selectedTags, setSelectedTags)} />
+      </Section>
+      <button className="primary sticky-action" onClick={() => onSave(sourceIds, selectedTags)}>완료 - SKKU:SNS 시작하기</button>
+    </div>
+  );
+}
+
+function Info({ user }) {
+  return <Section title="기본 정보 (자동 입력)">
+    {["student_id", "name", "college", "department"].map((key) => <div className="info-row" key={key}><span>{({ student_id: "학번", name: "이름", college: "단과대학", department: "학과" })[key]}</span><b>{user?.[key]}</b></div>)}
+  </Section>;
+}
+
+function Section({ title, children }) {
+  return <section className="section"><h3>{title}</h3>{children}</section>;
+}
+
+function ChipGrid({ items, selected, label, id, onToggle }) {
+  return <div className="chips">{items.map((item) => <button key={id(item)} className={`chip ${selected.includes(id(item)) ? "sel" : ""}`} onClick={() => onToggle(id(item))}>{label(item)}</button>)}</div>;
+}
+
+function Feed({ notices, filter, setFilter, openDetail, toggleBookmark }) {
+  return (
+    <div className="stack">
+      <div className="hero-band"><b>마감 임박 공지</b><span>D-3 이내 공지를 놓치지 마세요.</span></div>
+      <div className="filter-row">{[["interest", "내 관심"], ["deadline", "마감 임박"], ["latest", "최신"], ["unread", "읽지 않음"]].map(([id, label]) => <button key={id} className={`chip ${filter === id ? "sel" : ""}`} onClick={() => setFilter(id)}>{label}</button>)}</div>
+      <NoticeList notices={notices} openDetail={openDetail} toggleBookmark={toggleBookmark} empty="현재 조건에 해당하는 공지사항이 없습니다." />
+    </div>
+  );
+}
+
+function NoticeList({ notices, openDetail, toggleBookmark, empty }) {
+  if (!notices.length) return <div className="empty">{empty}</div>;
+  return <div className="notice-list">{notices.map((notice) => <NoticeCard key={notice.id} notice={notice} openDetail={openDetail} toggleBookmark={toggleBookmark} />)}</div>;
+}
+
+function NoticeCard({ notice, openDetail, toggleBookmark }) {
+  return (
+    <article className="notice-card" onClick={() => openDetail(notice.id)}>
+      <div className="card-top"><span>{notice.source_name}</span>{notice.is_deadline_soon && <b>D-day</b>}</div>
+      <h2>{notice.title}</h2>
+      {notice.ai_summary && <p>{notice.ai_summary.split("\n").slice(1).join(" ")}</p>}
+      <div className="tag-row">{notice.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div>
+      <div className="card-bottom"><span>{fmt(notice.deadline)}</span><button className="icon-btn" onClick={(event) => { event.stopPropagation(); toggleBookmark(notice.id); }}>{notice.is_bookmarked ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}</button></div>
+    </article>
+  );
+}
+
+function Detail({ notice, toggleBookmark, toggleDeadlineAlert }) {
+  return <div className="detail stack">
+    <div className="detail-head"><span>{notice.source_name}</span><h2>{notice.title}</h2><div className="tag-row">{notice.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div></div>
+    <Section title="AI 요약"><p>{notice.ai_summary || "요약 생성 대기 중입니다."}</p></Section>
+    <Section title="원문 내용"><p>{notice.content}</p><a href={notice.source_url} target="_blank">원문 페이지 열기</a></Section>
+    <div className="dual-actions"><button onClick={() => toggleBookmark(notice.id)}>{notice.is_bookmarked ? "저장 해제" : "공지 저장"}</button><button onClick={toggleDeadlineAlert}>{notice.deadline_alert ? "마감 알림 해제" : "마감 알림"}</button></div>
+  </div>;
+}
+
+function SearchScreen({ query, setQuery, tags, doSearch }) {
+  return <div className="stack"><div className="search-box"><Search size={18} /><input value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && doSearch()} /></div><button className="primary" onClick={() => doSearch()}>검색</button><Section title="추천 태그"><div className="chips">{tags.map((tag) => <button className="chip" key={tag} onClick={() => doSearch(`#${tag}`)}>#{tag}</button>)}</div></Section><Section title="최근 검색어"><button className="list-row" onClick={() => doSearch("#AI & !장학금")}>#AI & !장학금</button><button className="list-row" onClick={() => doSearch("인턴 | 교환학생")}>인턴 | 교환학생</button></Section></div>;
+}
+
+function Subscription({ user, sources, token, refresh, setMessage }) {
+  const [selected, setSelected] = useState(user.subscribed_sources);
+  async function save() {
+    try {
+      await request("/settings/subscriptions", { method: "PUT", body: JSON.stringify({ source_ids: selected }) }, token);
+      await refresh();
+      setMessage("구독 설정이 저장되었습니다.");
+    } catch (error) { setMessage(error.message); }
+  }
+  return <div className="stack"><ChipGrid items={sources} selected={selected} label={(item) => `${item.name} · ${item.college}`} id={(item) => item.id} onToggle={(id) => setSelected(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])} /><button className="primary" onClick={save}>구독 저장</button></div>;
+}
+
+function TagSettings({ user, tags, token, refresh }) {
+  const [selected, setSelected] = useState(user.subscribed_tags);
+  return <div className="stack"><ChipGrid items={tags} selected={selected} label={(item) => item} id={(item) => item} onToggle={(id) => setSelected(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])} /><button className="primary" onClick={async () => { await request("/settings/tags", { method: "PUT", body: JSON.stringify({ tags: selected }) }, token); await refresh(); }}>태그 저장</button></div>;
+}
+
+function NotificationSettings({ user, token, refresh }) {
+  const [enabled, setEnabled] = useState(user.notification_settings.enabled);
+  return <div className="stack"><Section title="푸시 알림"><label className="toggle-row"><span>신규 공지 알림</span><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /></label><p className="muted">방해 금지 시간 23:00-07:00</p></Section><button className="primary" onClick={async () => { await request("/settings/notifications", { method: "PUT", body: JSON.stringify({ ...user.notification_settings, enabled }) }, token); await refresh(); }}>알림 설정 저장</button></div>;
+}
+
+function NotificationList({ notifications, token, reload }) {
+  return <div className="stack">{notifications.map((item) => <button className={`notification ${item.is_read ? "" : "unread"}`} key={item.id} onClick={async () => { await request(`/notifications/${item.id}/read`, { method: "POST" }, token); await reload(); }}><b>{item.type === "new_notice" ? "신규 공지" : "마감 리마인더"}</b><span>{item.is_read ? "읽음" : "읽지 않음"}</span></button>)}</div>;
+}
+
+function MyPage({ user, setScreen }) {
+  return <div className="stack"><Info user={user} />{[["subscription", Tags, "구독 관리"], ["tags", SlidersHorizontal, "태그 관리"], ["notifications", Bell, "알림 설정"], ["appsettings", Settings, "앱 설정"]].map(([id, Icon, label]) => <button className="menu-row" key={id} onClick={() => setScreen(id)}><Icon size={18} />{label}</button>)}</div>;
+}
+
+function AppSettings({ user, token, refresh }) {
+  const [showExpired, setShowExpired] = useState(user.app_settings.show_expired);
+  return <div className="stack"><Section title="공지 표시"><label className="toggle-row"><span>만료된 공지 표시</span><input type="checkbox" checked={showExpired} onChange={(e) => setShowExpired(e.target.checked)} /></label></Section><button className="primary" onClick={async () => { await request("/settings/app", { method: "PUT", body: JSON.stringify({ show_expired: showExpired }) }, token); await refresh(); }}>앱 설정 저장</button></div>;
+}
+
+function BottomNav({ current, setScreen }) {
+  return <nav className="bottomnav">{tabs.map(([id, Icon, label]) => <button key={id} className={current === id ? "active" : ""} onClick={() => setScreen(id)}><Icon size={21} /><span>{label}</span></button>)}</nav>;
+}
+
+export default App;

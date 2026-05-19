@@ -1,0 +1,52 @@
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+from .. import repository
+from ..models import Notice, NoticeView, User
+
+
+def to_notice_view(notice: Notice, user: User) -> NoticeView:
+    bookmark = repository.get_bookmark(user.id, notice.id)
+    return NoticeView(
+        **notice.model_dump(),
+        source_name=repository.source_name(notice.source_id),
+        is_bookmarked=bookmark is not None,
+        is_read=repository.is_read(notice.id),
+        is_deadline_soon=bool(notice.deadline and date(2026, 5, 20) <= notice.deadline <= date(2026, 5, 20) + timedelta(days=3)),
+        deadline_alert=bool(bookmark and bookmark.deadline_alert),
+    )
+
+
+def list_feed(user: User, filter_name: str = "interest") -> list[NoticeView]:
+    results = []
+    for notice in repository.list_notices():
+        if notice.source_id not in user.subscribed_sources:
+            continue
+        if notice.is_expired and not user.app_settings.show_expired:
+            continue
+        if filter_name == "deadline" and not (notice.deadline and not notice.is_expired):
+            continue
+        if filter_name == "unread" and repository.is_read(notice.id):
+            continue
+        results.append(to_notice_view(notice, user))
+    return sorted(results, key=lambda item: item.posted_at, reverse=True)
+
+
+def get_detail(notice_id: str, user: User) -> NoticeView:
+    repository.mark_read(notice_id)
+    return to_notice_view(repository.get_notice(notice_id), user)
+
+
+def toggle_bookmark(notice_id: str, user: User) -> dict:
+    is_bookmarked = repository.toggle_bookmark(user.id, notice_id)
+    return {"notice_id": notice_id, "is_bookmarked": is_bookmarked}
+
+
+def toggle_deadline_alert(notice_id: str, user: User) -> dict:
+    enabled = repository.set_deadline_alert(user.id, notice_id)
+    return {"notice_id": notice_id, "deadline_alert": enabled}
+
+
+def list_saved(user: User) -> list[NoticeView]:
+    return [to_notice_view(repository.get_notice(bookmark.notice_id), user) for bookmark in repository.list_bookmarks(user.id)]

@@ -1,0 +1,107 @@
+from fastapi import Depends, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from . import repository
+from .models import AppSettingsUpdate, NotificationSettingsUpdate, ProfileUpdate, SubscriptionUpdate, TagUpdate, User
+from .services import auth_service, notification_service, notice_service, search_service, user_service
+
+app = FastAPI(title="SKKU:SNS Demo API")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.post("/api/auth/login")
+def login():
+    return auth_service.login()
+
+
+@app.get("/api/me")
+def me(user: User = Depends(auth_service.require_user)):
+    return user
+
+
+@app.put("/api/me/profile")
+def update_profile(payload: ProfileUpdate, user: User = Depends(auth_service.require_user)):
+    return user_service.update_profile(user, payload)
+
+
+@app.get("/api/sources")
+def sources(user: User = Depends(auth_service.require_user)):
+    return {"items": repository.list_sources()}
+
+
+@app.get("/api/tags")
+def tags(user: User = Depends(auth_service.require_user)):
+    return {"items": ["장학금", "취업·인턴", "교환학생", "연구·학술", "AI", "세미나", "행사·공모전", "학사·수강"]}
+
+
+@app.get("/api/notices")
+def notices(filter: str = "interest", user: User = Depends(auth_service.require_user)):
+    return {"items": notice_service.list_feed(user, filter)}
+
+
+@app.get("/api/notices/{notice_id}")
+def notice_detail(notice_id: str, user: User = Depends(auth_service.require_user)):
+    return notice_service.get_detail(notice_id, user)
+
+
+@app.post("/api/notices/{notice_id}/bookmark")
+def toggle_bookmark(notice_id: str, user: User = Depends(auth_service.require_user)):
+    return notice_service.toggle_bookmark(notice_id, user)
+
+
+@app.post("/api/notices/{notice_id}/read")
+def mark_notice_read(notice_id: str, user: User = Depends(auth_service.require_user)):
+    repository.mark_read(notice_id)
+    return {"notice_id": notice_id, "is_read": True}
+
+
+@app.post("/api/notices/{notice_id}/deadline-alert")
+def toggle_deadline_alert(notice_id: str, user: User = Depends(auth_service.require_user)):
+    return notice_service.toggle_deadline_alert(notice_id, user)
+
+
+@app.get("/api/search")
+def search(q: str, source_id: str | None = None, deadline: str | None = None, user: User = Depends(auth_service.require_user)):
+    return {"items": search_service.search(user, q, source_id, deadline)}
+
+
+@app.get("/api/bookmarks")
+def bookmarks(user: User = Depends(auth_service.require_user)):
+    return {"items": notice_service.list_saved(user)}
+
+
+@app.get("/api/notifications")
+def notifications(user: User = Depends(auth_service.require_user)):
+    return {"items": notification_service.list_user_notifications(user)}
+
+
+@app.post("/api/notifications/{notification_id}/read")
+def read_notification(notification_id: str, user: User = Depends(auth_service.require_user)):
+    return notification_service.mark_read(notification_id)
+
+
+@app.put("/api/settings/subscriptions")
+def update_subscriptions(payload: SubscriptionUpdate, user: User = Depends(auth_service.require_user)):
+    return user_service.update_subscriptions(user, payload)
+
+
+@app.put("/api/settings/tags")
+def update_tags(payload: TagUpdate, user: User = Depends(auth_service.require_user)):
+    return user_service.update_tags(user, payload)
+
+
+@app.put("/api/settings/notifications")
+def update_notifications(payload: NotificationSettingsUpdate, user: User = Depends(auth_service.require_user)):
+    return user_service.update_notification_settings(user, payload)
+
+
+@app.put("/api/settings/app")
+def update_app_settings(payload: AppSettingsUpdate, user: User = Depends(auth_service.require_user)):
+    return user_service.update_app_settings(user, payload)
