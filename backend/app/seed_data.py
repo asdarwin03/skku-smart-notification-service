@@ -14,11 +14,11 @@ NOW = datetime(2026, 5, 20, 9, 0, 0)
 
 def seed_sources() -> list[Source]:
     return [
-        Source(id="src-sw", name="소프트웨어학과", college="소프트웨어융합대학", crawl_url="https://sw.skku.edu/notice"),
-        Source(id="src-global-business", name="글로벌경영학과", college="경영대학", crawl_url="https://biz.skku.edu/notice"),
-        Source(id="src-ee", name="전자전기공학부", college="정보통신대학", crawl_url="https://ice.skku.edu/notice"),
-        Source(id="src-humanities", name="인문과학대학", college="인문과학대학", crawl_url="https://liberal.skku.edu/notice"),
-        Source(id="src-natural", name="자연과학대학", college="자연과학대학", crawl_url="https://science.skku.edu/notice"),
+        Source(id="src-sw", name="소프트웨어학과", college="소프트웨어융합대학", crawl_url="https://skb.skku.edu/cse/notice.do?mode=list"),
+        Source(id="src-global-business", name="글로벌경영학과", college="경영대학", crawl_url="https://skb.skku.edu/gba/notice.do?mode=list"),
+        Source(id="src-ee", name="전자전기공학부", college="정보통신대학", crawl_url="https://eee.skku.edu/eee/notice.do?mode=list"),
+        Source(id="src-humanities", name="인문과학대학", college="인문과학대학", crawl_url="https://liberalarts.skku.edu/liberal/community/notice.do?mode=list"),
+        Source(id="src-natural", name="자연과학대학", college="자연과학대학", crawl_url="https://cscience.skku.edu/cscience/community/notice.do?mode=list"),
     ]
 
 

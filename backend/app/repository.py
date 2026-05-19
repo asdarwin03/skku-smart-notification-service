@@ -4,7 +4,9 @@ from datetime import datetime
 
 from fastapi import HTTPException
 
-from .models import Bookmark, Notification, Notice, Source, User
+from skku_sns_ai import are_similar_notices, classify_tags, summarize_notice
+
+from .models import Bookmark, CrawledNotice, Notification, Notice, Source, User
 from .seed_data import seed_bookmarks, seed_notifications, seed_notices, seed_sources, seed_user
 
 user: User
@@ -45,6 +47,50 @@ def source_name(source_id: str) -> str:
 
 def list_notices() -> list[Notice]:
     return list(notices.values())
+
+
+def _notice_from_crawled(crawled: CrawledNotice) -> Notice:
+    tags = classify_tags(crawled.title, crawled.content, ["장학금", "취업·인턴", "교환학생", "연구·학술", "AI", "세미나", "행사·공모전", "학사·수강"])
+    return Notice(
+        id=crawled.id,
+        source_id=crawled.source_id,
+        title=crawled.title,
+        content=crawled.content,
+        source_url=crawled.source_url,
+        posted_at=crawled.posted_at,
+        deadline=crawled.deadline,
+        ai_summary=summarize_notice(crawled.title, crawled.content),
+        tags=tags,
+        dedup_hash=f"{crawled.source_id}:{crawled.source_url}",
+        is_expired=bool(crawled.deadline and crawled.deadline < datetime.now().date()),
+        created_at=datetime.now(),
+    )
+
+
+def upsert_crawled_notices(crawled_items: list[CrawledNotice]) -> dict:
+    added = 0
+    updated = 0
+    duplicates = 0
+    for crawled in crawled_items:
+        incoming = _notice_from_crawled(crawled)
+        exact = next((notice for notice in notices.values() if notice.dedup_hash == incoming.dedup_hash or notice.source_url == incoming.source_url), None)
+        if exact:
+            incoming.created_at = exact.created_at
+            notices[exact.id] = incoming.model_copy(update={"id": exact.id})
+            updated += 1
+            continue
+        duplicate = None
+        for existing in notices.values():
+            result = are_similar_notices(incoming.model_dump(), existing.model_dump())
+            if result.is_duplicate:
+                duplicate = (existing, result)
+                break
+        if duplicate:
+            duplicates += 1
+            continue
+        notices[incoming.id] = incoming
+        added += 1
+    return {"added": added, "updated": updated, "duplicates": duplicates}
 
 
 def get_notice(notice_id: str) -> Notice:

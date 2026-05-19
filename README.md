@@ -54,6 +54,23 @@ The AI module calls a Chat Completions compatible endpoint at:
 
 If the API key is missing, `AI_PROVIDER=local`, or the remote request fails, the backend falls back to local summary and keyword tag classification so the demo remains usable.
 
+## Crawler Configuration
+
+The backend serves notices from its current in-memory store. It does not crawl during normal feed/search requests. A background scheduler can periodically crawl configured SKKU source URLs and upsert new or changed notices:
+
+```env
+CRAWLER_ENABLED=true
+CRAWLER_INTERVAL_SECONDS=3600
+CRAWLER_MAX_ITEMS_PER_SOURCE=10
+```
+
+Manual endpoints are also available for demos:
+
+```text
+GET  /api/crawl/status
+POST /api/crawl/run
+```
+
 Shortcut:
 
 ```powershell

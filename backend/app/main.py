@@ -1,11 +1,19 @@
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import repository
 from .models import AppSettingsUpdate, NotificationSettingsUpdate, ProfileUpdate, SubscriptionUpdate, TagUpdate, User
-from .services import auth_service, notification_service, notice_service, search_service, user_service
+from .services import auth_service, crawl_runner, notification_service, notice_service, search_service, user_service
 
-app = FastAPI(title="SKKU:SNS Demo API")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    crawl_runner.start_scheduler()
+    yield
+
+
+app = FastAPI(title="SKKU:SNS Demo API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -105,3 +113,13 @@ def update_notifications(payload: NotificationSettingsUpdate, user: User = Depen
 @app.put("/api/settings/app")
 def update_app_settings(payload: AppSettingsUpdate, user: User = Depends(auth_service.require_user)):
     return user_service.update_app_settings(user, payload)
+
+
+@app.get("/api/crawl/status")
+def crawl_status(user: User = Depends(auth_service.require_user)):
+    return crawl_runner.get_crawl_status()
+
+
+@app.post("/api/crawl/run")
+def crawl_run(user: User = Depends(auth_service.require_user)):
+    return crawl_runner.run_crawl_once()

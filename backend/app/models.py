@@ -52,8 +52,20 @@ class Notice(BaseModel):
     ai_summary: str | None = None
     tags: list[str]
     dedup_hash: str
+    duplicate_of: str | None = None
+    duplicate_score: float | None = None
     is_expired: bool = False
     created_at: datetime
+
+
+class CrawledNotice(BaseModel):
+    id: str
+    source_id: str
+    title: str
+    content: str
+    source_url: str
+    posted_at: date
+    deadline: date | None = None
 
 
 class Bookmark(BaseModel):

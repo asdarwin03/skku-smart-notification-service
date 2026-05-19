@@ -1,0 +1,95 @@
+from datetime import date
+
+from app.models import Source
+from app.repository import get_notice, list_notices, reset_state, upsert_crawled_notices
+from app.services.crawler_service import CrawlerService, parse_notice_detail, parse_notice_links
+
+
+LIST_HTML = """
+<html><body>
+  <a href="/cse/notice.do?articleNo=1001&mode=view">공지사항 게시판읽기 ( AI 세미나 신청 안내 )</a>
+  <a href="/cse/notice.do?articleNo=1002&mode=view">장학금 신청 안내</a>
+</body></html>
+"""
+
+
+DETAIL_HTML = """
+<html><body>
+  <h4>[학사] AI 세미나 신청 안내</h4>
+  <span>소프트웨어학과</span>
+  <span>2026-05-20</span>
+  <div class="board-view-content">
+    성균관대학교 소프트웨어융합대학에서 AI 세미나를 개최합니다.
+    신청 마감은 2026. 5. 30. 입니다.
+  </div>
+</body></html>
+"""
+
+
+def test_parse_notice_links_from_skku_board_html():
+    links = parse_notice_links(LIST_HTML, "https://skb.skku.edu/cse/notice.do?mode=list")
+
+    assert links == [
+        "https://skb.skku.edu/cse/notice.do?articleNo=1001&mode=view",
+        "https://skb.skku.edu/cse/notice.do?articleNo=1002&mode=view",
+    ]
+
+
+def test_parse_notice_detail_extracts_title_content_and_date():
+    notice = parse_notice_detail(
+        DETAIL_HTML,
+        source_id="src-sw",
+        source_url="https://skb.skku.edu/cse/notice.do?articleNo=1001&mode=view",
+    )
+
+    assert notice.title == "[학사] AI 세미나 신청 안내"
+    assert notice.posted_at == date(2026, 5, 20)
+    assert "AI 세미나" in notice.content
+
+
+def test_crawler_service_fetches_list_and_detail_pages():
+    pages = {
+        "https://skb.skku.edu/cse/notice.do?mode=list": LIST_HTML,
+        "https://skb.skku.edu/cse/notice.do?articleNo=1001&mode=view": DETAIL_HTML,
+        "https://skb.skku.edu/cse/notice.do?articleNo=1002&mode=view": DETAIL_HTML.replace("AI 세미나", "장학금"),
+    }
+
+    def fetch(url: str) -> str:
+        return pages[url]
+
+    service = CrawlerService(fetcher=fetch, max_items_per_source=2)
+    source = Source(id="src-sw", name="소프트웨어학과", college="소프트웨어융합대학", crawl_url="https://skb.skku.edu/cse/notice.do?mode=list")
+
+    notices = service.crawl_source(source)
+
+    assert len(notices) == 2
+    assert notices[0].source_id == "src-sw"
+
+
+def test_upsert_crawled_notices_deduplicates_similar_content():
+    reset_state()
+    before = len(list_notices())
+    incoming = parse_notice_detail(
+        DETAIL_HTML.replace("[학사] AI 세미나 신청 안내", "2026 AI 세미나 참가 신청 안내"),
+        source_id="src-sw",
+        source_url="https://skb.skku.edu/cse/notice.do?articleNo=duplicate&mode=view",
+    )
+
+    result = upsert_crawled_notices([incoming])
+
+    assert result["duplicates"] == 1
+    assert len(list_notices()) == before
+
+
+def test_upsert_crawled_notices_adds_new_notice():
+    reset_state()
+    incoming = parse_notice_detail(
+        DETAIL_HTML.replace("AI 세미나", "캡스톤디자인 설명회"),
+        source_id="src-sw",
+        source_url="https://skb.skku.edu/cse/notice.do?articleNo=new&mode=view",
+    )
+
+    result = upsert_crawled_notices([incoming])
+
+    assert result["added"] == 1
+    assert get_notice(incoming.id).title == "[학사] 캡스톤디자인 설명회 신청 안내"
