@@ -6,7 +6,16 @@ body {
   color: #1a1a18;
 }
 button, input { font: inherit; }
-button { cursor: pointer; }
+button,
+a,
+label,
+.notice-card,
+.menu-row,
+.list-row,
+.notification,
+.toggle-row {
+  cursor: pointer;
+}
 .page {
   min-height: 100vh;
   display: flex;
@@ -198,6 +207,12 @@ button { cursor: pointer; }
   background: #fff;
   border: 1px solid rgba(0,0,0,.08);
   box-shadow: 0 1px 4px rgba(0,0,0,.04);
+  transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+.notice-card:hover {
+  border-color: rgba(15,110,86,.34);
+  box-shadow: 0 4px 14px rgba(0,0,0,.08);
+  transform: translateY(-1px);
 }
 .card-top, .card-bottom {
   display: flex;

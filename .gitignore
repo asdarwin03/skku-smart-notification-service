@@ -8,4 +8,7 @@ venv/
 *.pyc
 *.pyo
 *.log
+.env
+.env.*
+!.env.example
 .worktrees/

@@ -30,6 +30,30 @@ python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
 API docs: `http://127.0.0.1:8000/docs`
 
+## AI Configuration
+
+By default the app uses local deterministic fallback logic, so it runs without an API key. To use a real LLM, copy `.env.example` to `.env` at the repository root and fill in the settings:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+```env
+AI_PROVIDER=openai-compatible
+AI_API_KEY=replace-with-your-api-key
+AI_API_BASE_URL=https://api.openai.com/v1
+AI_MODEL=gpt-4o-mini
+AI_TIMEOUT_SECONDS=20
+```
+
+The AI module calls a Chat Completions compatible endpoint at:
+
+```text
+{AI_API_BASE_URL}/chat/completions
+```
+
+If the API key is missing, `AI_PROVIDER=local`, or the remote request fails, the backend falls back to local summary and keyword tag classification so the demo remains usable.
+
 Shortcut:
 
 ```powershell
