@@ -21,11 +21,21 @@ The demo token is `demo-token`. It is intentionally simple and must not be used 
 
 ## Backend
 
+Recommended:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\run-backend.ps1
+```
+
+The script creates `.venv`, installs `backend/requirements.txt`, and runs Uvicorn with the virtual environment Python. This avoids accidentally using the Windows Store Python launcher.
+
+Manual:
+
 ```powershell
 cd backend
-python -m pip install -r requirements.txt
+..\.venv\Scripts\python.exe -m pip install -r requirements.txt
 $env:PYTHONPATH="..\ai;."
-python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+..\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 API docs: `http://127.0.0.1:8000/docs`
