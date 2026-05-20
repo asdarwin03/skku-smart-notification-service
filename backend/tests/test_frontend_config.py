@@ -22,3 +22,13 @@ def test_notice_card_displays_summary_without_dropping_first_line():
 
     assert "notice.ai_summary.split" not in app
     assert "{notice.ai_summary}" in app
+
+
+def test_frontend_renders_structured_summary_rows():
+    app = Path("frontend/src/App.jsx").read_text(encoding="utf-8")
+
+    assert "parseSummary" in app
+    assert "SummaryBlock" in app
+    assert "summary-row" in app
+    assert "핵심" in app
+    assert "할일" in app

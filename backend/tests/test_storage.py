@@ -14,6 +14,15 @@ def test_storage_path_defaults_to_backend_storage(monkeypatch):
     assert storage_file("notices.json").as_posix().endswith("backend/storage/notices.json")
 
 
+def test_storage_relative_env_path_resolves_from_project_root(monkeypatch):
+    monkeypatch.setenv("SKKU_SNS_STORAGE_DIR", "backend/storage")
+
+    path = storage_file("notices.json")
+
+    assert path.as_posix().endswith("skku-sns-fullstack-demo/backend/storage/notices.json")
+    assert "backend/backend" not in path.as_posix()
+
+
 def test_save_and_load_notices_json(tmp_path, monkeypatch):
     monkeypatch.setenv("SKKU_SNS_STORAGE_DIR", str(tmp_path))
     notice = Notice(

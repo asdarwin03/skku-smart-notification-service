@@ -10,7 +10,10 @@ from .models import Notice
 def storage_dir() -> Path:
     configured = os.getenv("SKKU_SNS_STORAGE_DIR")
     if configured:
-        return Path(configured)
+        path = Path(configured)
+        if path.is_absolute():
+            return path
+        return Path(__file__).resolve().parents[2] / path
     return Path(__file__).resolve().parents[1] / "storage"
 
 

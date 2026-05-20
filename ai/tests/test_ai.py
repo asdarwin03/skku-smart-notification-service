@@ -1,5 +1,6 @@
 from skku_sns_ai import classify_tags, summarize_notice
 from skku_sns_ai.config import AISettings
+from skku_sns_ai.summarizer import load_summary_prompt
 
 
 KNOWN_TAGS = ["장학금", "취업·인턴", "교환학생", "연구·학술", "AI", "세미나", "행사·공모전", "학사·수강"]
@@ -12,7 +13,7 @@ def test_summarize_notice_returns_korean_summary_lines():
     )
 
     assert "AI 세미나" in summary
-    assert 1 <= len([line for line in summary.splitlines() if line.strip()]) <= 3
+    assert len([line for line in summary.splitlines() if line.strip()]) == 4
 
 
 def test_summarize_notice_extracts_action_deadline_and_topic_not_title_prefix():
@@ -22,9 +23,10 @@ def test_summarize_notice_extracts_action_deadline_and_topic_not_title_prefix():
     )
 
     assert summary.splitlines() == [
-        "핵심: SBS 미디어그룹 신입사원 공개채용",
-        "기간: 5/20(수)~6/8(월) 17:00",
-        "할 일: 기간 내 지원",
+        "핵심: [SBS 미디어그룹 신입사원 공개채용]",
+        "대상: [해당 공지 확인]",
+        "할일: [5/20(수)~6/8(월) 17:00까지 지원]",
+        "유의: [해당 없음]",
     ]
     assert not summary.startswith("[채용/모집]")
 
@@ -36,11 +38,32 @@ def test_summarize_notice_structures_topic_period_and_action_for_students():
     )
 
     assert summary.splitlines() == [
-        "핵심: 이공계 장학금 신청 안내",
-        "대상: 자연과학대학 재학생",
-        "기간: 5/20~5/30",
-        "할 일: 제출 서류를 학과 사무실로 제출",
+        "핵심: [이공계 장학금 신청 안내]",
+        "대상: [자연과학대학 재학생]",
+        "할일: [5/20~5/30까지 제출 서류를 학과 사무실로 제출]",
+        "유의: [해당 없음]",
     ]
+
+
+def test_summarize_notice_extracts_caution_into_dedicated_field():
+    summary = summarize_notice(
+        "[채용/모집] 2026 SBS 미디어그룹 신입사원 공개채용",
+        "모집 대상: 2026년 9월부터 인턴십 참여 가능자 모집기간: 5/20(수) ~ 6/8(월) 17:00 지원서를 제출하세요. 유의: 남자는 군필 또는 면제자",
+    )
+
+    assert "대상: [2026년 9월부터 인턴십 참여 가능자]" in summary
+    assert "할일: [5/20(수)~6/8(월) 17:00까지 지원서를 제출]" in summary
+    assert "유의: [남자는 군필 또는 면제자]" in summary
+
+
+def test_summary_prompt_file_defines_structured_bracket_format():
+    prompt = load_summary_prompt()
+
+    assert "핵심: [" in prompt
+    assert "대상: [" in prompt
+    assert "할일: [" in prompt
+    assert "유의: [" in prompt
+    assert "Do not produce a free-form paragraph" in prompt
 
 
 def test_classify_tags_uses_known_srs_tags():
@@ -82,9 +105,9 @@ def test_summarize_notice_uses_configured_llm_client():
 
     assert summary == "AI가 생성한 공지 요약입니다.\n신청 마감은 5월 30일입니다."
     assert client.calls
-    assert "구조화" in client.calls[0][0]
+    assert "SKKU:SNS Notice Summary Prompt" in client.calls[0][0]
     assert "핵심:" in client.calls[0][0]
-    assert "할 일:" in client.calls[0][0]
+    assert "할일:" in client.calls[0][0]
 
 
 def test_summarize_notice_falls_back_when_llm_fails():
@@ -97,7 +120,7 @@ def test_summarize_notice_falls_back_when_llm_fails():
         settings=settings,
     )
 
-    assert summary == "핵심: AI 세미나 참가 신청 안내\n내용: 성균관대학교 소프트웨어융합대학에서 AI 연구 세미나를 개최합니다."
+    assert summary == "핵심: [AI 세미나 참가 신청 안내]\n대상: [해당 공지 확인]\n할일: [공지 내용 확인 후 신청]\n유의: [성균관대학교 소프트웨어융합대학에서 AI 연구 세미나를 개최합니다.]"
 
 
 def test_classify_tags_uses_configured_llm_client_and_filters_unknown_tags():

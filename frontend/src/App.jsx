@@ -9,9 +9,20 @@ const tabs = [
   ["saved", Bookmark, "저장"],
   ["mypage", User, "마이"]
 ];
+const summaryLabels = ["핵심", "대상", "할일", "유의"];
 
 function fmt(value) {
   return value ? value.replaceAll("-", ".") : "마감 없음";
+}
+
+function parseSummary(summary = "") {
+  const rows = summary
+    .split("\n")
+    .map((line) => line.match(/^([^:]+):\s*\[(.*)\]\s*$/))
+    .filter(Boolean)
+    .map((match) => ({ label: match[1].trim(), value: match[2].trim() }))
+    .filter((row) => summaryLabels.includes(row.label) && row.value && row.value !== "해당 없음");
+  return rows.length ? rows : [{ label: "핵심", value: summary }];
 }
 
 function App() {
@@ -252,7 +263,7 @@ function NoticeCard({ notice, openDetail, toggleBookmark }) {
     <article className="notice-card" onClick={() => openDetail(notice.id)}>
       <div className="card-top"><span>{notice.source_name}</span>{notice.is_deadline_soon && <b>D-day</b>}</div>
       <h2>{notice.title}</h2>
-      {notice.ai_summary && <p>{notice.ai_summary}</p>}
+      {notice.ai_summary && <SummaryBlock summary={notice.ai_summary} compact />}
       <div className="tag-row">{notice.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div>
       <div className="card-bottom"><span>{fmt(notice.deadline)}</span><button className="icon-btn" onClick={(event) => { event.stopPropagation(); toggleBookmark(notice.id); }}>{notice.is_bookmarked ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}</button></div>
     </article>
@@ -262,10 +273,14 @@ function NoticeCard({ notice, openDetail, toggleBookmark }) {
 function Detail({ notice, toggleBookmark, toggleDeadlineAlert }) {
   return <div className="detail stack">
     <div className="detail-head"><span>{notice.source_name}</span><h2>{notice.title}</h2><div className="tag-row">{notice.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div></div>
-    <Section title="AI 요약"><p>{notice.ai_summary || "요약 생성 대기 중입니다."}</p></Section>
+    <Section title="AI 요약">{notice.ai_summary ? <SummaryBlock summary={notice.ai_summary} /> : <p>요약 생성 대기 중입니다.</p>}</Section>
     <Section title="원문 내용"><p>{notice.content}</p><a href={notice.source_url} target="_blank">원문 페이지 열기</a></Section>
     <div className="dual-actions"><button onClick={() => toggleBookmark(notice.id)}>{notice.is_bookmarked ? "저장 해제" : "공지 저장"}</button><button onClick={toggleDeadlineAlert}>{notice.deadline_alert ? "마감 알림 해제" : "마감 알림"}</button></div>
   </div>;
+}
+
+function SummaryBlock({ summary, compact = false }) {
+  return <div className={`summary-list ${compact ? "compact" : ""}`}>{parseSummary(summary).map((row) => <div className="summary-row" key={row.label}><b>{row.label}</b><span>{row.value}</span></div>)}</div>;
 }
 
 function SearchScreen({ query, setQuery, tags, doSearch }) {
