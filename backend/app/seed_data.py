@@ -17,8 +17,8 @@ def seed_sources() -> list[Source]:
         Source(id="src-sw", name="소프트웨어학과", college="소프트웨어융합대학", crawl_url="https://skb.skku.edu/cse/notice.do?mode=list"),
         Source(id="src-global-business", name="글로벌경영학과", college="경영대학", crawl_url="https://skb.skku.edu/gba/notice.do?mode=list"),
         Source(id="src-ee", name="전자전기공학부", college="정보통신대학", crawl_url="https://eee.skku.edu/eee/notice.do?mode=list"),
-        Source(id="src-humanities", name="인문과학대학", college="인문과학대학", crawl_url="https://liberalarts.skku.edu/liberal/community/notice.do?mode=list"),
-        Source(id="src-natural", name="자연과학대학", college="자연과학대학", crawl_url="https://cscience.skku.edu/cscience/community/notice.do?mode=list"),
+        Source(id="src-humanities", name="문과대학", college="문과대학", crawl_url="https://liberalarts.skku.edu/liberal/community/total_notice.do"),
+        Source(id="src-natural", name="자연과학대학", college="자연과학대학", crawl_url="https://cscience.skku.edu/cscience/community/total_notice.do"),
     ]
 
 

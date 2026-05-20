@@ -5,8 +5,12 @@ import threading
 import time
 from datetime import datetime
 
+from dotenv import load_dotenv
+
 from .. import repository
 from .crawler_service import CrawlerService
+
+load_dotenv()
 
 _state = {
     "enabled": os.getenv("CRAWLER_ENABLED", "false").lower() == "true",

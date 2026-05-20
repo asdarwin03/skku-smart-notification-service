@@ -7,6 +7,7 @@ def test_backend_run_script_prefers_project_virtualenv():
     assert "$VenvPython" in script
     assert "$PythonCandidates" in script
     assert "WindowsApps" in script
+    assert "Get-Content .env" in script
     assert "BACKEND_PORT" in script
     assert "Get-NetTCPConnection" in script
     assert "requirements.txt" in script

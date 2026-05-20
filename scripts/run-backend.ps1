@@ -1,6 +1,22 @@
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..")
 
+$EnvPath = Join-Path (Get-Location) ".env"
+if (Test-Path $EnvPath) {
+  Get-Content .env | ForEach-Object {
+    $Line = $_.Trim()
+    if (-not $Line -or $Line.StartsWith("#") -or -not $Line.Contains("=")) {
+      return
+    }
+    $Key, $Value = $Line.Split("=", 2)
+    $Key = $Key.Trim()
+    $Value = $Value.Trim().Trim('"').Trim("'")
+    if ($Key -and -not [Environment]::GetEnvironmentVariable($Key, "Process")) {
+      [Environment]::SetEnvironmentVariable($Key, $Value, "Process")
+    }
+  }
+}
+
 $VenvPython = Join-Path (Get-Location) ".venv\Scripts\python.exe"
 if (-not (Test-Path $VenvPython)) {
   $PythonCandidates = @()

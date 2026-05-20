@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import re
 from datetime import date, datetime
-from urllib.parse import urljoin
+from urllib.parse import parse_qs, urljoin, urlparse
 
 import httpx
 from bs4 import BeautifulSoup
@@ -31,7 +31,9 @@ def parse_notice_links(html: str, base_url: str) -> list[str]:
         text = _clean(anchor.get_text(" "))
         if "mode=view" not in href:
             continue
-        if "articleNo=" not in href:
+        query = parse_qs(urlparse(urljoin(base_url, href)).query)
+        has_article_key = "articleNo" in query or "itemId" in query or "viewBoardId" in query
+        if not has_article_key:
             continue
         absolute = urljoin(base_url, href)
         if absolute not in links and text:
@@ -57,7 +59,7 @@ def _extract_title(soup: BeautifulSoup) -> str:
 
 
 def _extract_content(soup: BeautifulSoup) -> str:
-    for selector in [".board-view-content", ".view-content", ".board_view_content", ".viewCont", "article"]:
+    for selector in [".board-view-content-wrap", ".board-view-content", ".view-content", ".board_view_content", ".viewCont", "article"]:
         node = soup.select_one(selector)
         if node:
             content = _clean(node.get_text(" "))

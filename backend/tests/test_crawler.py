@@ -12,6 +12,14 @@ LIST_HTML = """
 </body></html>
 """
 
+SKKU_INTEGRATION_LIST_HTML = """
+<html><body>
+  <a href="?mode=view&link=null&amp;viewBoardId=138880&amp;itemId=159367&amp;article.offset=0&amp;articleLimit=10">
+    [수강신청공지] 공학기초수학1,2 교과목 증원 안내
+  </a>
+</body></html>
+"""
+
 
 DETAIL_HTML = """
 <html><body>
@@ -21,6 +29,18 @@ DETAIL_HTML = """
   <div class="board-view-content">
     성균관대학교 소프트웨어융합대학에서 AI 세미나를 개최합니다.
     신청 마감은 2026. 5. 30. 입니다.
+  </div>
+</body></html>
+"""
+
+SKKU_INTEGRATION_DETAIL_HTML = """
+<html><body>
+  <div class="board-view-title-wrap">
+    <h4><span class="c-board-view-category">[수강신청공지]</span> 공학기초수학 증원 안내</h4>
+    <ul class="board-etc-wrap"><li>공과대학</li><li>2026-05-20 13:31</li></ul>
+  </div>
+  <div class="board-view-content-wrap board-view-txt">
+    2026학년도 여름 계절학기 공학기초수학 교과목 수강 인원 증원을 안내합니다.
   </div>
 </body></html>
 """
@@ -35,6 +55,14 @@ def test_parse_notice_links_from_skku_board_html():
     ]
 
 
+def test_parse_notice_links_from_current_skku_integration_board_html():
+    links = parse_notice_links(SKKU_INTEGRATION_LIST_HTML, "https://cscience.skku.edu/cscience/community/total_notice.do")
+
+    assert links == [
+        "https://cscience.skku.edu/cscience/community/total_notice.do?mode=view&link=null&viewBoardId=138880&itemId=159367&article.offset=0&articleLimit=10"
+    ]
+
+
 def test_parse_notice_detail_extracts_title_content_and_date():
     notice = parse_notice_detail(
         DETAIL_HTML,
@@ -45,6 +73,18 @@ def test_parse_notice_detail_extracts_title_content_and_date():
     assert notice.title == "[학사] AI 세미나 신청 안내"
     assert notice.posted_at == date(2026, 5, 20)
     assert "AI 세미나" in notice.content
+
+
+def test_parse_notice_detail_extracts_current_skku_view_content():
+    notice = parse_notice_detail(
+        SKKU_INTEGRATION_DETAIL_HTML,
+        source_id="src-natural",
+        source_url="https://cscience.skku.edu/cscience/community/total_notice.do?mode=view&itemId=159367",
+    )
+
+    assert notice.title == "[수강신청공지] 공학기초수학 증원 안내"
+    assert notice.posted_at == date(2026, 5, 20)
+    assert notice.content == "2026학년도 여름 계절학기 공학기초수학 교과목 수강 인원 증원을 안내합니다."
 
 
 def test_crawler_service_fetches_list_and_detail_pages():
