@@ -49,6 +49,16 @@ def list_notices() -> list[Notice]:
     return list(notices.values())
 
 
+def clear_notice_cache() -> int:
+    global notices, bookmarks, notifications, read_notices
+    cleared = len(notices)
+    notices = {}
+    bookmarks = {}
+    notifications = {}
+    read_notices = set()
+    return cleared
+
+
 def _notice_from_crawled(crawled: CrawledNotice) -> Notice:
     tags = classify_tags(crawled.title, crawled.content, ["장학금", "취업·인턴", "교환학생", "연구·학술", "AI", "세미나", "행사·공모전", "학사·수강"])
     return Notice(

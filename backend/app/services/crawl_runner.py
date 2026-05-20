@@ -43,6 +43,12 @@ def run_crawl_once(crawler: CrawlerService | None = None) -> dict:
     return summary
 
 
+def rebuild_notice_cache(crawler: CrawlerService | None = None) -> dict:
+    cleared = repository.clear_notice_cache()
+    summary = run_crawl_once(crawler)
+    return {"cleared": cleared, **summary}
+
+
 def get_crawl_status() -> dict:
     return dict(_state)
 

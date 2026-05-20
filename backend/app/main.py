@@ -123,3 +123,8 @@ def crawl_status(user: User = Depends(auth_service.require_user)):
 @app.post("/api/crawl/run")
 def crawl_run(user: User = Depends(auth_service.require_user)):
     return crawl_runner.run_crawl_once()
+
+
+@app.post("/api/crawl/rebuild")
+def crawl_rebuild(user: User = Depends(auth_service.require_user)):
+    return crawl_runner.rebuild_notice_cache()

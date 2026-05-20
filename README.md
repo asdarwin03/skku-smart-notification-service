@@ -86,7 +86,10 @@ Manual endpoints are also available for demos:
 ```text
 GET  /api/crawl/status
 POST /api/crawl/run
+POST /api/crawl/rebuild
 ```
+
+`/api/crawl/rebuild` clears the current in-memory notices, bookmarks, notifications, and read state, then crawls the configured sources again. New summaries and tags are generated as the crawled notices are inserted.
 
 Shortcut:
 

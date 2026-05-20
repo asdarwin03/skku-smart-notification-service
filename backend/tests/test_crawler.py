@@ -1,7 +1,7 @@
 from datetime import date
 
 from app.models import Source
-from app.repository import get_notice, list_notices, reset_state, upsert_crawled_notices
+from app.repository import clear_notice_cache, get_notice, list_bookmarks, list_notifications, list_notices, reset_state, upsert_crawled_notices
 from app.services.crawler_service import CrawlerService, parse_notice_detail, parse_notice_links
 
 
@@ -133,3 +133,13 @@ def test_upsert_crawled_notices_adds_new_notice():
 
     assert result["added"] == 1
     assert get_notice(incoming.id).title == "[학사] 캡스톤디자인 설명회 신청 안내"
+
+
+def test_clear_notice_cache_removes_notices_and_dependent_state():
+    reset_state()
+
+    clear_notice_cache()
+
+    assert list_notices() == []
+    assert list_bookmarks("user-demo") == []
+    assert list_notifications("user-demo") == []
