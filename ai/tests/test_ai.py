@@ -21,8 +21,26 @@ def test_summarize_notice_extracts_action_deadline_and_topic_not_title_prefix():
         "2026 SBS 미디어그룹 신입사원 공개채용 모집기간: 5/20(수) ~ 6/8(월) 17:00 2026 SBS 미디어그룹 공개채용은 SBS와 드라마 제작사를 대상으로 진행됩니다.",
     )
 
-    assert summary == "SBS 미디어그룹 신입사원 공개채용은 5/20(수)~6/8(월) 17:00까지 지원할 수 있습니다."
+    assert summary.splitlines() == [
+        "핵심: SBS 미디어그룹 신입사원 공개채용",
+        "기간: 5/20(수)~6/8(월) 17:00",
+        "할 일: 기간 내 지원",
+    ]
     assert not summary.startswith("[채용/모집]")
+
+
+def test_summarize_notice_structures_topic_period_and_action_for_students():
+    summary = summarize_notice(
+        "[장학] 2026 이공계 장학금 신청 안내",
+        "대상: 자연과학대학 재학생 신청 기간: 5/20 ~ 5/30 제출 서류를 학과 사무실로 제출하세요.",
+    )
+
+    assert summary.splitlines() == [
+        "핵심: 이공계 장학금 신청 안내",
+        "대상: 자연과학대학 재학생",
+        "기간: 5/20~5/30",
+        "할 일: 제출 서류를 학과 사무실로 제출",
+    ]
 
 
 def test_classify_tags_uses_known_srs_tags():
@@ -64,7 +82,9 @@ def test_summarize_notice_uses_configured_llm_client():
 
     assert summary == "AI가 생성한 공지 요약입니다.\n신청 마감은 5월 30일입니다."
     assert client.calls
-    assert "한국어" in client.calls[0][0]
+    assert "구조화" in client.calls[0][0]
+    assert "핵심:" in client.calls[0][0]
+    assert "할 일:" in client.calls[0][0]
 
 
 def test_summarize_notice_falls_back_when_llm_fails():
@@ -77,7 +97,7 @@ def test_summarize_notice_falls_back_when_llm_fails():
         settings=settings,
     )
 
-    assert summary == "성균관대학교 소프트웨어융합대학에서 AI 연구 세미나를 개최합니다."
+    assert summary == "핵심: AI 세미나 참가 신청 안내\n내용: 성균관대학교 소프트웨어융합대학에서 AI 연구 세미나를 개최합니다."
 
 
 def test_classify_tags_uses_configured_llm_client_and_filters_unknown_tags():
