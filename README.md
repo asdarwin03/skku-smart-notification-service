@@ -91,6 +91,22 @@ POST /api/crawl/rebuild
 
 `/api/crawl/rebuild` clears the current in-memory notices, bookmarks, notifications, and read state, then crawls the configured sources again. New summaries and tags are generated as the crawled notices are inserted.
 
+## JSON Storage
+
+Generated notices and AI summaries are persisted to:
+
+```text
+backend/storage/notices.json
+```
+
+You can override the directory with:
+
+```env
+SKKU_SNS_STORAGE_DIR=backend/storage
+```
+
+The JSON file is ignored by Git because it is generated runtime data. The `backend/storage/.gitkeep` file keeps the directory in the repository.
+
 Shortcut:
 
 ```powershell
@@ -153,5 +169,5 @@ Invoke-RestMethod `
 ## Public Repository Notes
 
 - Seed data is fictional and intended only for UI/API demonstration.
-- The backend repository is in-memory; data resets when the server restarts.
-- Production integrations would replace the simulated SSO, local AI functions, in-memory storage, and mock notifications.
+- The backend persists generated notice summaries to local JSON for demo use.
+- Production integrations would replace the simulated SSO, local AI functions, JSON storage, and mock notifications.

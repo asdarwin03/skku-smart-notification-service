@@ -8,6 +8,7 @@ from skku_sns_ai import are_similar_notices, classify_tags, summarize_notice
 
 from .models import Bookmark, CrawledNotice, Notification, Notice, Source, User
 from .seed_data import seed_bookmarks, seed_notifications, seed_notices, seed_sources, seed_user
+from .storage import load_notices, save_notices
 
 user: User
 sources: dict[str, Source]
@@ -17,14 +18,19 @@ notifications: dict[str, Notification]
 read_notices: set[str]
 
 
-def reset_state() -> None:
+def initialize_state(load_storage: bool = True) -> None:
     global user, sources, notices, bookmarks, notifications, read_notices
     user = seed_user()
     sources = {source.id: source for source in seed_sources()}
-    notices = {notice.id: notice for notice in seed_notices()}
+    persisted_notices = load_notices() if load_storage else []
+    notices = {notice.id: notice for notice in (persisted_notices or seed_notices())}
     bookmarks = {bookmark.id: bookmark for bookmark in seed_bookmarks()}
     notifications = {notification.id: notification for notification in seed_notifications()}
     read_notices = set()
+
+
+def reset_state() -> None:
+    initialize_state(load_storage=False)
 
 
 def get_user() -> User:
@@ -56,6 +62,7 @@ def clear_notice_cache() -> int:
     bookmarks = {}
     notifications = {}
     read_notices = set()
+    save_notices([])
     return cleared
 
 
@@ -100,6 +107,8 @@ def upsert_crawled_notices(crawled_items: list[CrawledNotice]) -> dict:
             continue
         notices[incoming.id] = incoming
         added += 1
+    if added or updated:
+        save_notices(list(notices.values()))
     return {"added": added, "updated": updated, "duplicates": duplicates}
 
 
@@ -166,4 +175,4 @@ def mark_notification_read(notification_id: str) -> Notification:
     return notification
 
 
-reset_state()
+initialize_state(load_storage=True)
