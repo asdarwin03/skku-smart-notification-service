@@ -24,6 +24,19 @@ def load_summary_prompt() -> str:
     return SUMMARY_PROMPT_PATH.read_text(encoding="utf-8")
 
 
+def normalize_summary_format(summary: str) -> str:
+    normalized = re.sub(r"\s+(핵심|대상|할일|유의)\s*:", r"\n\1:", summary.strip()).lstrip()
+    lines = []
+    for line in normalized.splitlines():
+        match = re.match(r"^(핵심|대상|할일|유의)\s*:\s*(?:\[(.*)\]|(.+))\s*$", line.strip())
+        if not match:
+            continue
+        label = match.group(1)
+        value = (match.group(2) or match.group(3) or "").strip()
+        lines.append(f"{label}: [{value}]")
+    return "\n".join(lines) if lines else summary.strip()
+
+
 def _clean(text: str) -> str:
     return " ".join(text.split())
 
@@ -133,4 +146,4 @@ def summarize_notice(title: str, content: str, client=None, settings: AISettings
         summary = llm.complete(system_prompt, user_prompt).strip()
     except Exception:
         return _fallback_summary(title, content)
-    return summary or _fallback_summary(title, content)
+    return normalize_summary_format(summary) if summary else _fallback_summary(title, content)

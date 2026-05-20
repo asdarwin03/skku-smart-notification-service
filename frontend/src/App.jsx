@@ -15,12 +15,18 @@ function fmt(value) {
   return value ? value.replaceAll("-", ".") : "마감 없음";
 }
 
+function normalizeSummary(summary = "") {
+  return summary
+    .replace(/\s+(핵심|대상|할일|유의)\s*:/g, "\n$1:")
+    .replace(/^\n/, "");
+}
+
 function parseSummary(summary = "") {
-  const rows = summary
+  const rows = normalizeSummary(summary)
     .split("\n")
-    .map((line) => line.match(/^([^:]+):\s*\[(.*)\]\s*$/))
+    .map((line) => line.match(/^(핵심|대상|할일|유의)\s*:\s*(?:\[(.*)\]|(.+))\s*$/))
     .filter(Boolean)
-    .map((match) => ({ label: match[1].trim(), value: match[2].trim() }))
+    .map((match) => ({ label: match[1].trim(), value: (match[2] || match[3] || "").trim() }))
     .filter((row) => summaryLabels.includes(row.label) && row.value && row.value !== "해당 없음");
   return rows.length ? rows : [{ label: "핵심", value: summary }];
 }

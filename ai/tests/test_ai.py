@@ -1,6 +1,6 @@
 from skku_sns_ai import classify_tags, summarize_notice
 from skku_sns_ai.config import AISettings
-from skku_sns_ai.summarizer import load_summary_prompt
+from skku_sns_ai.summarizer import load_summary_prompt, normalize_summary_format
 
 
 KNOWN_TAGS = ["장학금", "취업·인턴", "교환학생", "연구·학술", "AI", "세미나", "행사·공모전", "학사·수강"]
@@ -64,6 +64,12 @@ def test_summary_prompt_file_defines_structured_bracket_format():
     assert "할일: [" in prompt
     assert "유의: [" in prompt
     assert "Do not produce a free-form paragraph" in prompt
+
+
+def test_normalize_summary_format_splits_inline_labels():
+    summary = normalize_summary_format("핵심: AI 세미나 대상: AI에 관심 있는 학생 할일: 5월 30일까지 신청 유의: 해당 없음")
+
+    assert summary == "핵심: [AI 세미나]\n대상: [AI에 관심 있는 학생]\n할일: [5월 30일까지 신청]\n유의: [해당 없음]"
 
 
 def test_classify_tags_uses_known_srs_tags():

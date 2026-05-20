@@ -32,6 +32,8 @@ def test_frontend_renders_structured_summary_rows():
     assert "summary-row" in app
     assert "핵심" in app
     assert "할일" in app
+    assert "normalizeSummary" in app
+    assert "핵심|대상|할일|유의" in app
 
 
 def test_frontend_api_client_falls_back_to_backend_port_for_preview_mode():
