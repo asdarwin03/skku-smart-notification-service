@@ -54,9 +54,16 @@ if (-not (Test-Path $VenvPython)) {
 $BackendPort = if ($env:BACKEND_PORT) { [int]$env:BACKEND_PORT } else { 8000 }
 $PortOwner = Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort $BackendPort -ErrorAction SilentlyContinue |
   Select-Object -First 1
-if ($PortOwner) {
-  $Process = Get-Process -Id $PortOwner.OwningProcess -ErrorAction SilentlyContinue
-  $ProcessLabel = if ($Process) { "$($Process.ProcessName) (PID $($Process.Id))" } else { "PID $($PortOwner.OwningProcess)" }
+$PortOwnerPid = if ($PortOwner) { $PortOwner.OwningProcess } else { $null }
+if (-not $PortOwnerPid) {
+  $NetstatLine = netstat -ano | Select-String -Pattern "127\.0\.0\.1:$BackendPort\s+.*\s+LISTENING\s+(\d+)" | Select-Object -First 1
+  if ($NetstatLine -and $NetstatLine.Matches.Count -gt 0) {
+    $PortOwnerPid = [int]$NetstatLine.Matches[0].Groups[1].Value
+  }
+}
+if ($PortOwnerPid) {
+  $Process = Get-Process -Id $PortOwnerPid -ErrorAction SilentlyContinue
+  $ProcessLabel = if ($Process) { "$($Process.ProcessName) (PID $($Process.Id))" } else { "PID $PortOwnerPid" }
   throw "127.0.0.1:$BackendPort 는 이미 $ProcessLabel 이 사용 중입니다. 기존 서버를 종료하거나 `$env:BACKEND_PORT=8001; powershell -ExecutionPolicy Bypass -File scripts\run-backend.ps1 처럼 다른 포트를 지정하세요."
 }
 

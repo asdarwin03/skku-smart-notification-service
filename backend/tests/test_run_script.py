@@ -10,5 +10,6 @@ def test_backend_run_script_prefers_project_virtualenv():
     assert "Get-Content .env" in script
     assert "BACKEND_PORT" in script
     assert "Get-NetTCPConnection" in script
+    assert "netstat -ano" in script
     assert "requirements.txt" in script
     assert "python -m uvicorn" not in script
