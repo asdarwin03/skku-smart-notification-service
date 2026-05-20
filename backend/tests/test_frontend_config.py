@@ -32,3 +32,11 @@ def test_frontend_renders_structured_summary_rows():
     assert "summary-row" in app
     assert "핵심" in app
     assert "할일" in app
+
+
+def test_frontend_api_client_falls_back_to_backend_port_for_preview_mode():
+    api = Path("frontend/src/api.js").read_text(encoding="utf-8")
+
+    assert "http://127.0.0.1:8001/api" in api
+    assert "API_BASES" in api
+    assert "lastError" in api
