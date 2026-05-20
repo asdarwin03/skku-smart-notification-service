@@ -252,7 +252,7 @@ function NoticeCard({ notice, openDetail, toggleBookmark }) {
     <article className="notice-card" onClick={() => openDetail(notice.id)}>
       <div className="card-top"><span>{notice.source_name}</span>{notice.is_deadline_soon && <b>D-day</b>}</div>
       <h2>{notice.title}</h2>
-      {notice.ai_summary && <p>{notice.ai_summary.split("\n").slice(1).join(" ")}</p>}
+      {notice.ai_summary && <p>{notice.ai_summary}</p>}
       <div className="tag-row">{notice.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div>
       <div className="card-bottom"><span>{fmt(notice.deadline)}</span><button className="icon-btn" onClick={(event) => { event.stopPropagation(); toggleBookmark(notice.id); }}>{notice.is_bookmarked ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}</button></div>
     </article>

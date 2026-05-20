@@ -15,6 +15,16 @@ def test_summarize_notice_returns_korean_summary_lines():
     assert 1 <= len([line for line in summary.splitlines() if line.strip()]) <= 3
 
 
+def test_summarize_notice_extracts_action_deadline_and_topic_not_title_prefix():
+    summary = summarize_notice(
+        "[채용/모집] 2026 SBS 미디어그룹 신입사원 공개채용",
+        "2026 SBS 미디어그룹 신입사원 공개채용 모집기간: 5/20(수) ~ 6/8(월) 17:00 2026 SBS 미디어그룹 공개채용은 SBS와 드라마 제작사를 대상으로 진행됩니다.",
+    )
+
+    assert summary == "SBS 미디어그룹 신입사원 공개채용은 5/20(수)~6/8(월) 17:00까지 지원할 수 있습니다."
+    assert not summary.startswith("[채용/모집]")
+
+
 def test_classify_tags_uses_known_srs_tags():
     tags = classify_tags(
         "글로벌 인턴십 및 취업 설명회",
@@ -67,7 +77,7 @@ def test_summarize_notice_falls_back_when_llm_fails():
         settings=settings,
     )
 
-    assert "2026 AI 세미나 참가 신청 안내" in summary
+    assert summary == "성균관대학교 소프트웨어융합대학에서 AI 연구 세미나를 개최합니다."
 
 
 def test_classify_tags_uses_configured_llm_client_and_filters_unknown_tags():
