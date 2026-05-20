@@ -84,7 +84,7 @@ function App() {
       await loadBase(data.token);
       setScreen(data.is_new_user ? "profile" : "feed");
     } catch (error) {
-      setMessage(error.message || "데모 로그인에 실패했습니다. 백엔드 서버가 실행 중인지 확인해주세요.");
+      setMessage(error.message || "로그인 요청에 실패했습니다. 백엔드 서버가 실행 중인지 확인해주세요.");
     }
   }
 
@@ -151,10 +151,10 @@ function App() {
 
   return (
     <div className="page">
-      <div className="prototype-header">
+      <div className="app-header">
         <div>
-          <div className="prototype-title">SKKU:SNS - Full-stack Demo</div>
-          <div className="prototype-sub">SRS 기반 AI/Backend/Frontend 인터페이스</div>
+          <div className="app-title">SKKU:SNS</div>
+          <div className="app-sub">성균관대학교 통합 공지 서비스</div>
         </div>
       </div>
       <main className="phone-frame">
@@ -211,8 +211,8 @@ function Login({ onLogin }) {
       <div className="logo"><School size={34} /></div>
       <h2>SKKU:SNS</h2>
       <p>태그 기반 개인화 통합 공지 서비스</p>
-      <button className="primary" onClick={onLogin}>데모 계정으로 시작하기</button>
-      <small>실제 SSO 없이 샘플 학생 프로필로 앱을 체험합니다.</small>
+      <button className="primary" onClick={onLogin}>시작하기</button>
+      <small>로컬 개발 계정으로 개인화 공지 기능을 사용합니다.</small>
     </div>
   );
 }

@@ -17,13 +17,42 @@ def auth_headers():
     return {"Authorization": f"Bearer {response.json()['token']}"}
 
 
-def test_login_returns_demo_sso_profile():
+def test_login_returns_local_product_profile():
     response = client.post("/api/auth/login")
     assert response.status_code == 200
     body = response.json()
+    assert body["token"] == "local-dev-token"
     assert body["user"]["student_id"] == "2026000000"
+    assert body["user"]["name"] == "Local Student"
     assert body["user"]["department"] == "소프트웨어학과"
     assert body["is_new_user"] is True
+
+
+def test_health_reports_local_product_integrations():
+    response = client.get("/api/health")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["service"] == "SKKU:SNS"
+    assert body["storage"]["type"] == "json"
+    assert body["external_integrations"]["sso"] == "local_development_auth"
+    assert body["external_integrations"]["database"] == "local_json_storage"
+
+
+def test_system_status_requires_auth_and_reports_runtime_state():
+    no_auth = client.get("/api/system/status")
+    assert no_auth.status_code == 401
+
+    response = client.get("/api/system/status", headers=auth_headers())
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["storage"]["notices"] >= 0
+    assert body["storage"]["sources"] >= 1
+    assert "crawl" in body
+    assert body["ai"]["provider"] in {"local", "openai"}
+    assert "api_key" not in body["ai"]
 
 
 def test_profile_setup_persists_preferences():

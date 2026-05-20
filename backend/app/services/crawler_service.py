@@ -90,7 +90,7 @@ class CrawlerService:
         self.max_items_per_source = max_items_per_source
 
     def _fetch(self, url: str) -> str:
-        response = httpx.get(url, timeout=15.0, follow_redirects=True, headers={"User-Agent": "SKKU-SNS-demo-crawler/1.0"})
+        response = httpx.get(url, timeout=15.0, follow_redirects=True, headers={"User-Agent": "SKKU-SNS-crawler/1.0"})
         response.raise_for_status()
         return response.text
 

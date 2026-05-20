@@ -1,1 +1,1 @@
-"""Service layer for the SKKU:SNS demo backend."""
+"""Service layer for the SKKU:SNS backend."""

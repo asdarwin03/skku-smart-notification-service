@@ -1,1 +1,1 @@
-"""SKKU:SNS demo backend package."""
+"""SKKU:SNS backend package."""

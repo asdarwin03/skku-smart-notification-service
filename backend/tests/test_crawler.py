@@ -141,5 +141,5 @@ def test_clear_notice_cache_removes_notices_and_dependent_state():
     clear_notice_cache()
 
     assert list_notices() == []
-    assert list_bookmarks("user-demo") == []
-    assert list_notifications("user-demo") == []
+    assert list_bookmarks("user-local") == []
+    assert list_notifications("user-local") == []

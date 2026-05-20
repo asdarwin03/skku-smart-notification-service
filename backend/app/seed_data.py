@@ -55,9 +55,9 @@ def seed_notices() -> list[Notice]:
 
 def seed_user() -> User:
     return User(
-        id="user-demo",
+        id="user-local",
         student_id="2026000000",
-        name="Demo Student",
+        name="Local Student",
         department="소프트웨어학과",
         college="소프트웨어융합대학",
         subscribed_sources=["src-sw", "src-global-business"],
@@ -67,11 +67,11 @@ def seed_user() -> User:
 
 
 def seed_bookmarks() -> list[Bookmark]:
-    return [Bookmark(id="bm-research", user_id="user-demo", notice_id="noti-research", created_at=NOW)]
+    return [Bookmark(id="bm-research", user_id="user-local", notice_id="noti-research", created_at=NOW)]
 
 
 def seed_notifications() -> list[Notification]:
     return [
-        Notification(id="notif-ai", user_id="user-demo", notice_id="noti-ai-seminar", type="new_notice", sent_at=NOW, is_read=False),
-        Notification(id="notif-course", user_id="user-demo", notice_id="noti-course", type="deadline_reminder", sent_at=NOW, is_read=False),
+        Notification(id="notif-ai", user_id="user-local", notice_id="noti-ai-seminar", type="new_notice", sent_at=NOW, is_read=False),
+        Notification(id="notif-course", user_id="user-local", notice_id="noti-course", type="deadline_reminder", sent_at=NOW, is_read=False),
     ]

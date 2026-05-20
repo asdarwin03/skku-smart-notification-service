@@ -8,7 +8,18 @@ from skku_sns_ai import are_similar_notices, classify_tags, summarize_notice
 
 from .models import Bookmark, CrawledNotice, Notification, Notice, Source, User
 from .seed_data import seed_bookmarks, seed_notifications, seed_notices, seed_sources, seed_user
-from .storage import load_notices, save_notices
+from .storage import (
+    load_bookmarks,
+    load_notifications,
+    load_notices,
+    load_read_notices,
+    load_user,
+    save_bookmarks,
+    save_notifications,
+    save_notices,
+    save_read_notices,
+    save_user,
+)
 
 user: User
 sources: dict[str, Source]
@@ -20,13 +31,17 @@ read_notices: set[str]
 
 def initialize_state(load_storage: bool = True) -> None:
     global user, sources, notices, bookmarks, notifications, read_notices
-    user = seed_user()
+    user = load_user() if load_storage else None
+    if user is None:
+        user = seed_user()
     sources = {source.id: source for source in seed_sources()}
     persisted_notices = load_notices() if load_storage else []
     notices = {notice.id: notice for notice in (persisted_notices or seed_notices())}
-    bookmarks = {bookmark.id: bookmark for bookmark in seed_bookmarks()}
-    notifications = {notification.id: notification for notification in seed_notifications()}
-    read_notices = set()
+    persisted_bookmarks = load_bookmarks() if load_storage else []
+    persisted_notifications = load_notifications() if load_storage else []
+    bookmarks = {bookmark.id: bookmark for bookmark in (persisted_bookmarks if load_storage else seed_bookmarks())}
+    notifications = {notification.id: notification for notification in (persisted_notifications if load_storage else seed_notifications())}
+    read_notices = load_read_notices() if load_storage else set()
 
 
 def reset_state() -> None:
@@ -40,6 +55,7 @@ def get_user() -> User:
 def update_user(next_user: User) -> User:
     global user
     user = next_user
+    save_user(user)
     return user
 
 
@@ -63,6 +79,9 @@ def clear_notice_cache() -> int:
     notifications = {}
     read_notices = set()
     save_notices([])
+    save_bookmarks([])
+    save_notifications([])
+    save_read_notices(set())
     return cleared
 
 
@@ -128,9 +147,11 @@ def toggle_bookmark(user_id: str, notice_id: str) -> bool:
     bookmark = get_bookmark(user_id, notice_id)
     if bookmark:
         del bookmarks[bookmark.id]
+        save_bookmarks(list(bookmarks.values()))
         return False
     bookmark_id = f"bm-{notice_id}"
     bookmarks[bookmark_id] = Bookmark(id=bookmark_id, user_id=user_id, notice_id=notice_id, created_at=datetime.now())
+    save_bookmarks(list(bookmarks.values()))
     return True
 
 
@@ -145,6 +166,7 @@ def set_deadline_alert(user_id: str, notice_id: str) -> bool:
     assert bookmark is not None
     bookmark.deadline_alert = not bookmark.deadline_alert
     bookmarks[bookmark.id] = bookmark
+    save_bookmarks(list(bookmarks.values()))
     return bookmark.deadline_alert
 
 
@@ -155,6 +177,7 @@ def list_bookmarks(user_id: str) -> list[Bookmark]:
 def mark_read(notice_id: str) -> None:
     get_notice(notice_id)
     read_notices.add(notice_id)
+    save_read_notices(read_notices)
 
 
 def is_read(notice_id: str) -> bool:
@@ -165,6 +188,16 @@ def list_notifications(user_id: str) -> list[Notification]:
     return [notification for notification in notifications.values() if notification.user_id == user_id]
 
 
+def state_counts() -> dict[str, int]:
+    return {
+        "sources": len(sources),
+        "notices": len(notices),
+        "bookmarks": len(bookmarks),
+        "notifications": len(notifications),
+        "read_notices": len(read_notices),
+    }
+
+
 def mark_notification_read(notification_id: str) -> Notification:
     try:
         notification = notifications[notification_id]
@@ -172,6 +205,7 @@ def mark_notification_read(notification_id: str) -> Notification:
         raise HTTPException(status_code=404, detail="알림을 찾을 수 없습니다.") from exc
     notification.is_read = True
     notifications[notification_id] = notification
+    save_notifications(list(notifications.values()))
     return notification
 
 

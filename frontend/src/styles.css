@@ -23,14 +23,14 @@ label,
   align-items: center;
   padding: 24px 16px 40px;
 }
-.prototype-header {
+.app-header {
   width: 100%;
   max-width: 860px;
   margin-bottom: 18px;
   color: rgba(255,255,255,.9);
 }
-.prototype-title { font-size: 13px; font-weight: 700; }
-.prototype-sub { margin-top: 4px; font-size: 11px; color: rgba(255,255,255,.48); }
+.app-title { font-size: 13px; font-weight: 700; }
+.app-sub { margin-top: 4px; font-size: 11px; color: rgba(255,255,255,.48); }
 .phone-frame {
   width: 375px;
   height: 740px;
@@ -356,7 +356,7 @@ label,
 a { color: #0f6e56; font-weight: 800; }
 @media (max-width: 430px) {
   .page { padding: 0; background: #f0eee8; }
-  .prototype-header, .phone-notch { display: none; }
+  .app-header, .phone-notch { display: none; }
   .phone-frame {
     width: 100vw;
     height: 100vh;

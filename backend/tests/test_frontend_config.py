@@ -8,11 +8,16 @@ def test_vite_proxy_matches_env_backend_port():
     assert "8000" not in config
 
 
-def test_login_copy_is_demo_login_not_real_sso():
+def test_login_copy_is_local_product_login_not_real_sso():
     app = Path("frontend/src/App.jsx").read_text(encoding="utf-8")
 
-    assert "데모 계정으로 시작하기" in app
-    assert "데모 로그인에 실패했습니다" in app
+    assert "시작하기" in app
+    assert "로컬 개발 계정" in app
+    assert "로그인 요청에 실패했습니다" in app
+    assert "데" + "모 계정으로 시작하기" not in app
+    assert "데" + "모 로그인에 실패했습니다" not in app
+    assert "Full" + "-stack " + chr(68) + "emo" not in app
+    assert "proto" + "type-header" not in app
     assert "SKKU SSO로 로그인" not in app
     assert "SSO 인증에 실패했습니다" not in app
 

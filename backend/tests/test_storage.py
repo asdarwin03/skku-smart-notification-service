@@ -1,10 +1,34 @@
 import json
 from datetime import date, datetime
 
-from app.models import Notice
-from app.repository import get_notice, initialize_state, list_notices, reset_state, upsert_crawled_notices
+from app.models import Bookmark, Notification, Notice, User
+from app.repository import (
+    get_notice,
+    get_user,
+    initialize_state,
+    list_bookmarks,
+    list_notifications,
+    list_notices,
+    reset_state,
+    toggle_bookmark,
+    update_user,
+    upsert_crawled_notices,
+)
 from app.services.crawler_service import parse_notice_detail
-from app.storage import load_notices, save_notices, storage_dir, storage_file
+from app.storage import (
+    load_bookmarks,
+    load_notifications,
+    load_notices,
+    load_read_notices,
+    load_user,
+    save_bookmarks,
+    save_notifications,
+    save_notices,
+    save_read_notices,
+    save_user,
+    storage_dir,
+    storage_file,
+)
 
 
 def test_storage_path_defaults_to_backend_storage(monkeypatch):
@@ -19,7 +43,7 @@ def test_storage_relative_env_path_resolves_from_project_root(monkeypatch):
 
     path = storage_file("notices.json")
 
-    assert path.as_posix().endswith("skku-sns-fullstack-demo/backend/storage/notices.json")
+    assert path.as_posix().endswith("backend/storage/notices.json")
     assert "backend/backend" not in path.as_posix()
 
 
@@ -43,6 +67,32 @@ def test_save_and_load_notices_json(tmp_path, monkeypatch):
     raw = json.loads((tmp_path / "notices.json").read_text(encoding="utf-8"))
     assert raw[0]["ai_summary"] == "핵심: 저장 테스트 공지\n내용: 요약 저장 테스트입니다."
     assert load_notices()[0].id == "notice-storage"
+
+
+def test_save_and_load_user_bookmarks_notifications_and_read_state(tmp_path, monkeypatch):
+    monkeypatch.setenv("SKKU_SNS_STORAGE_DIR", str(tmp_path))
+    user = User(
+        id="user-local",
+        student_id="2026000000",
+        name="Local User",
+        department="소프트웨어학과",
+        college="소프트웨어융합대학",
+        subscribed_sources=["src-sw"],
+        subscribed_tags=["AI"],
+        created_at=datetime(2026, 5, 21, 9, 0, 0),
+    )
+    bookmark = Bookmark(id="bm-one", user_id=user.id, notice_id="notice-storage", created_at=datetime(2026, 5, 21, 9, 1, 0))
+    notification = Notification(id="notif-one", user_id=user.id, notice_id="notice-storage", type="new_notice", sent_at=datetime(2026, 5, 21, 9, 2, 0))
+
+    save_user(user)
+    save_bookmarks([bookmark])
+    save_notifications([notification])
+    save_read_notices({"notice-storage"})
+
+    assert load_user().id == "user-local"
+    assert load_bookmarks()[0].id == "bm-one"
+    assert load_notifications()[0].id == "notif-one"
+    assert load_read_notices() == {"notice-storage"}
 
 
 def test_upsert_crawled_notices_persists_generated_summary(tmp_path, monkeypatch):
@@ -89,3 +139,32 @@ def test_initialize_state_loads_persisted_notices(tmp_path, monkeypatch):
 
     assert len(list_notices()) == 1
     assert get_notice("persisted-notice").ai_summary == "핵심: 저장된 공지\n내용: 서버 재시작 후에도 남아야 합니다."
+
+
+def test_repository_persists_user_and_bookmark_mutations(tmp_path, monkeypatch):
+    monkeypatch.setenv("SKKU_SNS_STORAGE_DIR", str(tmp_path))
+    reset_state()
+    user = get_user()
+    user.subscribed_tags = ["AI", "세미나"]
+
+    update_user(user)
+    toggle_bookmark(user.id, "noti-ai-seminar")
+
+    initialize_state(load_storage=True)
+
+    assert get_user().subscribed_tags == ["AI", "세미나"]
+    assert "noti-ai-seminar" in [bookmark.notice_id for bookmark in list_bookmarks(user.id)]
+
+
+def test_repository_persists_notifications_and_read_state(tmp_path, monkeypatch):
+    monkeypatch.setenv("SKKU_SNS_STORAGE_DIR", str(tmp_path))
+    reset_state()
+    from app import repository
+
+    repository.mark_read("noti-ai-seminar")
+    repository.mark_notification_read("notif-ai")
+
+    initialize_state(load_storage=True)
+
+    assert repository.is_read("noti-ai-seminar") is True
+    assert next(item for item in list_notifications("user-local") if item.id == "notif-ai").is_read is True

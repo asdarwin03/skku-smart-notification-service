@@ -2,10 +2,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from skku_sns_ai.config import load_ai_settings
 
 from . import repository
 from .models import AppSettingsUpdate, NotificationSettingsUpdate, ProfileUpdate, SubscriptionUpdate, TagUpdate, User
 from .services import auth_service, crawl_runner, notification_service, notice_service, search_service, user_service
+from .storage import storage_dir
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -13,7 +15,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="SKKU:SNS Demo API", lifespan=lifespan)
+app = FastAPI(title="SKKU:SNS API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -27,6 +29,33 @@ app.add_middleware(
 @app.post("/api/auth/login")
 def login():
     return auth_service.login()
+
+
+@app.get("/api/health")
+def health():
+    return {
+        "status": "ok",
+        "service": "SKKU:SNS",
+        "storage": {"type": "json", "path": str(storage_dir())},
+        "external_integrations": {
+            "sso": "local_development_auth",
+            "database": "local_json_storage",
+        },
+    }
+
+
+@app.get("/api/system/status")
+def system_status(user: User = Depends(auth_service.require_user)):
+    ai_settings = load_ai_settings()
+    return {
+        "storage": repository.state_counts(),
+        "crawl": crawl_runner.get_crawl_status(),
+        "ai": {
+            "provider": ai_settings.provider,
+            "model": ai_settings.model,
+            "remote_enabled": ai_settings.uses_remote_llm,
+        },
+    }
 
 
 @app.get("/api/me")
