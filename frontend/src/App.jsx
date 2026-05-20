@@ -67,7 +67,7 @@ function App() {
       await loadBase(data.token);
       setScreen(data.is_new_user ? "profile" : "feed");
     } catch (error) {
-      setMessage(error.message || "SSO 인증에 실패했습니다. 학교 계정 정보를 확인해주세요.");
+      setMessage(error.message || "데모 로그인에 실패했습니다. 백엔드 서버가 실행 중인지 확인해주세요.");
     }
   }
 
@@ -194,8 +194,8 @@ function Login({ onLogin }) {
       <div className="logo"><School size={34} /></div>
       <h2>SKKU:SNS</h2>
       <p>태그 기반 개인화 통합 공지 서비스</p>
-      <button className="primary" onClick={onLogin}>SKKU SSO로 로그인</button>
-      <small>학교 계정 인증 후 학번, 이름, 학과 정보가 자동 연동됩니다.</small>
+      <button className="primary" onClick={onLogin}>데모 계정으로 시작하기</button>
+      <small>실제 SSO 없이 샘플 학생 프로필로 앱을 체험합니다.</small>
     </div>
   );
 }

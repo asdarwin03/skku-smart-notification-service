@@ -6,7 +6,7 @@ This repository is safe to publish as a demo: all users, student IDs, notices, U
 
 ## Demo Account
 
-The login button calls a simulated SSO endpoint. It returns this sample user:
+The login button calls a local demo auth endpoint. It does not implement real SSO and returns this sample user:
 
 ```json
 {
@@ -102,7 +102,7 @@ npm.cmd install
 npm.cmd run dev
 ```
 
-Open the Vite local URL and use the SKKU SSO demo login button.
+Open the Vite local URL and use the demo login button.
 
 Shortcut:
 
