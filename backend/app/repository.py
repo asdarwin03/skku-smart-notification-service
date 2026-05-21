@@ -92,6 +92,7 @@ def _notice_from_crawled(crawled: CrawledNotice) -> Notice:
         source_id=crawled.source_id,
         title=crawled.title,
         content=crawled.content,
+        content_html=crawled.content_html,
         source_url=crawled.source_url,
         posted_at=crawled.posted_at,
         deadline=crawled.deadline,

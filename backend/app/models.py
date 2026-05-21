@@ -46,6 +46,7 @@ class Notice(BaseModel):
     source_id: str
     title: str
     content: str
+    content_html: str | None = None
     source_url: str
     posted_at: date
     deadline: date | None = None
@@ -63,6 +64,7 @@ class CrawledNotice(BaseModel):
     source_id: str
     title: str
     content: str
+    content_html: str | None = None
     source_url: str
     posted_at: date
     deadline: date | None = None

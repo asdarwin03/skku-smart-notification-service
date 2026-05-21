@@ -280,9 +280,16 @@ function Detail({ notice, toggleBookmark, toggleDeadlineAlert }) {
   return <div className="detail stack">
     <div className="detail-head"><span>{notice.source_name}</span><h2>{notice.title}</h2><div className="tag-row">{notice.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div></div>
     <Section title="AI 요약">{notice.ai_summary ? <SummaryBlock summary={notice.ai_summary} /> : <p>요약 생성 대기 중입니다.</p>}</Section>
-    <Section title="원문 내용"><p>{notice.content}</p><a href={notice.source_url} target="_blank">원문 페이지 열기</a></Section>
+    <Section title="원문 내용"><OriginalNoticeContent notice={notice} /><a href={notice.source_url} target="_blank">원문 페이지 열기</a></Section>
     <div className="dual-actions"><button onClick={() => toggleBookmark(notice.id)}>{notice.is_bookmarked ? "저장 해제" : "공지 저장"}</button><button onClick={toggleDeadlineAlert}>{notice.deadline_alert ? "마감 알림 해제" : "마감 알림"}</button></div>
   </div>;
+}
+
+function OriginalNoticeContent({ notice }) {
+  if (notice.content_html) {
+    return <div className="skku-original" dangerouslySetInnerHTML={{ __html: notice.content_html }} />;
+  }
+  return <p>{notice.content}</p>;
 }
 
 function SummaryBlock({ summary, compact = false }) {

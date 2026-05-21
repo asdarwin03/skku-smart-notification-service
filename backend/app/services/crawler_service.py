@@ -12,6 +12,40 @@ from ..models import CrawledNotice, Source
 
 
 DATE_RE = re.compile(r"(20\d{2})[.\-/년]\s*(\d{1,2})[.\-/월]\s*(\d{1,2})")
+CONTENT_SELECTORS = [".board-view-content-wrap", ".board-view-content", ".view-content", ".board_view_content", ".viewCont", "article"]
+ALLOWED_TAGS = {
+    "a",
+    "b",
+    "blockquote",
+    "br",
+    "caption",
+    "div",
+    "em",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "hr",
+    "i",
+    "img",
+    "li",
+    "ol",
+    "p",
+    "span",
+    "strong",
+    "table",
+    "tbody",
+    "td",
+    "tfoot",
+    "th",
+    "thead",
+    "tr",
+    "u",
+    "ul",
+}
+ALLOWED_ATTRS = {"class", "href", "src", "alt", "title", "target", "rel", "colspan", "rowspan"}
 
 
 def _clean(text: str) -> str:
@@ -59,7 +93,7 @@ def _extract_title(soup: BeautifulSoup) -> str:
 
 
 def _extract_content(soup: BeautifulSoup) -> str:
-    for selector in [".board-view-content-wrap", ".board-view-content", ".view-content", ".board_view_content", ".viewCont", "article"]:
+    for selector in CONTENT_SELECTORS:
         node = soup.select_one(selector)
         if node:
             content = _clean(node.get_text(" "))
@@ -69,16 +103,52 @@ def _extract_content(soup: BeautifulSoup) -> str:
     return _clean(body.get_text(" "))
 
 
+def _content_node(soup: BeautifulSoup):
+    for selector in CONTENT_SELECTORS:
+        node = soup.select_one(selector)
+        if node:
+            return node
+    return soup.body or soup
+
+
+def _sanitize_content_html(node, base_url: str) -> str:
+    fragment = BeautifulSoup(str(node), "html.parser")
+    for tag in list(fragment.find_all(True)):
+        if tag.name not in ALLOWED_TAGS:
+            tag.unwrap()
+            continue
+        for attr in list(tag.attrs):
+            if attr not in ALLOWED_ATTRS:
+                del tag.attrs[attr]
+                continue
+            if attr in {"href", "src"}:
+                value = tag.get(attr)
+                if not value:
+                    del tag.attrs[attr]
+                    continue
+                absolute = urljoin(base_url, value)
+                if urlparse(absolute).scheme not in {"http", "https"}:
+                    del tag.attrs[attr]
+                    continue
+                tag.attrs[attr] = absolute
+        if tag.name == "a":
+            tag.attrs["target"] = "_blank"
+            tag.attrs["rel"] = "noopener noreferrer"
+    return str(fragment)
+
+
 def parse_notice_detail(html: str, source_id: str, source_url: str) -> CrawledNotice:
     soup = BeautifulSoup(html, "html.parser")
     title = _extract_title(soup)
     content = _extract_content(soup)
+    content_html = _sanitize_content_html(_content_node(soup), source_url)
     posted_at = _extract_date(_clean(soup.get_text(" ")))
     return CrawledNotice(
         id=_notice_id(source_id, source_url, title),
         source_id=source_id,
         title=title,
         content=content,
+        content_html=content_html,
         source_url=source_url,
         posted_at=posted_at,
     )

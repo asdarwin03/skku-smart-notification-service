@@ -27,8 +27,11 @@ DETAIL_HTML = """
   <span>소프트웨어학과</span>
   <span>2026-05-20</span>
   <div class="board-view-content">
-    성균관대학교 소프트웨어융합대학에서 AI 세미나를 개최합니다.
-    신청 마감은 2026. 5. 30. 입니다.
+    <p>성균관대학교 소프트웨어융합대학에서 AI 세미나를 개최합니다.</p>
+    <table><tbody><tr><th>신청 마감</th><td>2026. 5. 30.</td></tr></tbody></table>
+    <a href="/cse/file/download.do?fileId=abc">첨부파일</a>
+    <script>alert("xss")</script>
+    <img src="/cse/images/poster.png" onerror="alert(1)" style="width:9999px" />
   </div>
 </body></html>
 """
@@ -75,6 +78,22 @@ def test_parse_notice_detail_extracts_title_content_and_date():
     assert "AI 세미나" in notice.content
 
 
+def test_parse_notice_detail_preserves_safe_original_content_html():
+    notice = parse_notice_detail(
+        DETAIL_HTML,
+        source_id="src-sw",
+        source_url="https://skb.skku.edu/cse/notice.do?articleNo=1001&mode=view",
+    )
+
+    assert "<p>성균관대학교 소프트웨어융합대학에서 AI 세미나를 개최합니다.</p>" in notice.content_html
+    assert "<table>" in notice.content_html
+    assert 'href="https://skb.skku.edu/cse/file/download.do?fileId=abc"' in notice.content_html
+    assert 'src="https://skb.skku.edu/cse/images/poster.png"' in notice.content_html
+    assert "script" not in notice.content_html
+    assert "onerror" not in notice.content_html
+    assert "style=" not in notice.content_html
+
+
 def test_parse_notice_detail_extracts_current_skku_view_content():
     notice = parse_notice_detail(
         SKKU_INTEGRATION_DETAIL_HTML,
@@ -85,6 +104,7 @@ def test_parse_notice_detail_extracts_current_skku_view_content():
     assert notice.title == "[수강신청공지] 공학기초수학 증원 안내"
     assert notice.posted_at == date(2026, 5, 20)
     assert notice.content == "2026학년도 여름 계절학기 공학기초수학 교과목 수강 인원 증원을 안내합니다."
+    assert "board-view-content-wrap" in notice.content_html
 
 
 def test_crawler_service_fetches_list_and_detail_pages():

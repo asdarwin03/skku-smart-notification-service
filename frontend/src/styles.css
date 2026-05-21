@@ -287,6 +287,49 @@ label,
   background: #fff;
   font-weight: 800;
 }
+.skku-original {
+  overflow-x: auto;
+  color: #33322f;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.skku-original p,
+.skku-original ul,
+.skku-original ol,
+.skku-original table,
+.skku-original blockquote {
+  margin: 0 0 10px;
+}
+.skku-original ul,
+.skku-original ol {
+  padding-left: 18px;
+}
+.skku-original table {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 2px solid #6f6c63;
+  background: #fff;
+}
+.skku-original th,
+.skku-original td {
+  border: 1px solid rgba(0,0,0,.16);
+  padding: 7px 8px;
+  vertical-align: top;
+}
+.skku-original th {
+  background: #f6f3ed;
+  color: #5a3a12;
+  font-weight: 800;
+}
+.skku-original img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 8px 0;
+}
+.skku-original a {
+  word-break: break-all;
+}
 .search-box {
   height: 46px;
   display: flex;

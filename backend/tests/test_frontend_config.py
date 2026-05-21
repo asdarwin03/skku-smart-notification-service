@@ -47,3 +47,13 @@ def test_frontend_api_client_falls_back_to_backend_port_for_preview_mode():
     assert "http://127.0.0.1:8001/api" in api
     assert "API_BASES" in api
     assert "lastError" in api
+
+
+def test_detail_renders_original_notice_html_when_available():
+    app = Path("frontend/src/App.jsx").read_text(encoding="utf-8")
+    styles = Path("frontend/src/styles.css").read_text(encoding="utf-8")
+
+    assert "OriginalNoticeContent" in app
+    assert "dangerouslySetInnerHTML" in app
+    assert "notice.content_html" in app
+    assert "skku-original" in styles
