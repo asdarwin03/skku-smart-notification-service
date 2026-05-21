@@ -81,6 +81,9 @@ def test_frontend_adds_soft_motion_for_new_notices_and_screens():
     assert "is-new" in app
     assert 'key={screen}' in app
     assert "screen-motion" in app
+    assert "topbar-motion" in app
+    assert "content-stage" in app
+    assert "@keyframes topbarEnter" in styles
     assert "@keyframes screenEnter" in styles
     assert "@keyframes fadeUp" in styles
     assert "@keyframes newNoticeGlow" in styles
