@@ -6,12 +6,22 @@ Do not produce a free-form paragraph. Extract only the information a student nee
 
 핵심: [one short sentence describing the notice]
 대상: [who this applies to, or "해당 공지 확인" if unclear]
-할일: [the concrete action, including deadline or period when available]
+[one of 신청기간, 신청, 제출, 지원방법, 참석, 확인]: [the concrete action, method, deadline, or period when available]
 유의: [important caution, document, location, link, or "해당 없음" if none]
+
+Allowed action labels:
+신청기간: [application or recruitment period]
+신청: [application link, form, or instruction]
+제출: [document or assignment submission]
+지원방법: [hiring/recruitment application method]
+참석: [event attendance information]
+확인: [read/check the notice when no concrete action exists]
 
 Rules:
 - Keep each bracket value concise.
 - Do not repeat the title verbatim unless it is already the clearest 핵심.
-- Do not add labels other than 핵심, 대상, 할일, 유의.
+- Use exactly one action label between 대상 and 유의. Prefer 신청기간 for application/recruitment periods, 신청 for form/link application, 제출 for required document submission, 지원방법 for hiring/recruiting application methods, 참석 for events, and 확인 when there is no concrete action.
+- Do not use the label 할일.
+- Do not add labels other than 핵심, 대상, 신청기간, 신청, 제출, 지원방법, 참석, 확인, 유의.
 - Do not use markdown bullets, numbering, tables, or extra commentary.
 - Preserve dates, times, locations, and application methods exactly when they appear in the notice.

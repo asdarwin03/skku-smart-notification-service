@@ -17,6 +17,7 @@ DATE_UNTIL_RE = re.compile(r"(?P<date>\d{1,2}월\s*\d{1,2}일|\d{1,2}[./-]\d{1,2
 TARGET_RE = re.compile(r"(?:대상|지원\s*대상)\s*[:：]\s*(?P<target>.*?)(?=\s*(?:신청\s*기간|모집\s*기간|기간|제출|신청|$))")
 ACTION_RE = re.compile(r"(?P<action>[^.。!?]*?(?:제출|신청|지원|등록|확인|참석|접수)[^。.!?]*?)(?:[.。!?]|$)")
 CAUTION_RE = re.compile(r"(?:유의|주의|참고|비고)\s*[:：]\s*(?P<caution>.*)$")
+SUMMARY_LABELS = "핵심|대상|신청기간|신청|제출|지원방법|참석|확인|유의"
 SUMMARY_PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "notice_summary.md"
 
 
@@ -25,13 +26,13 @@ def load_summary_prompt() -> str:
 
 
 def normalize_summary_format(summary: str) -> str:
-    normalized = re.sub(r"\s+(핵심|대상|할일|유의)\s*:", r"\n\1:", summary.strip()).lstrip()
+    normalized = re.sub(rf"\s+({SUMMARY_LABELS}|할일)\s*:", r"\n\1:", summary.strip()).lstrip()
     lines = []
     for line in normalized.splitlines():
-        match = re.match(r"^(핵심|대상|할일|유의)\s*:\s*(?:\[(.*)\]|(.+))\s*$", line.strip())
+        match = re.match(rf"^({SUMMARY_LABELS}|할일)\s*:\s*(?:\[(.*)\]|(.+))\s*$", line.strip())
         if not match:
             continue
-        label = match.group(1)
+        label = "확인" if match.group(1) == "할일" else match.group(1)
         value = (match.group(2) or match.group(3) or "").strip()
         lines.append(f"{label}: [{value}]")
     return "\n".join(lines) if lines else summary.strip()
@@ -65,6 +66,35 @@ def _action_verb(title: str, content: str) -> str:
     return "신청"
 
 
+def _action_label(title: str, content: str, action: str, period: str | None = None) -> str:
+    text = f"{title} {content} {action}"
+    if "제출" in text or "서류" in text:
+        return "제출"
+    if any(word in text for word in ["채용", "지원서", "지원"]):
+        return "지원방법"
+    if period and re.search(r"(신청\s*기간|모집\s*기간|접수\s*기간)", content):
+        return "신청기간"
+    if "신청" in text or "forms.gle" in text or "form" in text:
+        return "신청"
+    if "참석" in text:
+        return "참석"
+    return "확인"
+
+
+def _explicit_application_info(content: str) -> str | None:
+    clean = _clean(content)
+    match = re.search(
+        r"(?:신청|지원|접수)\s*[:：]\s*(?P<info>.*?)(?=\s*(?:유의|주의|참고|비고)\s*[:：]|$)",
+        clean,
+    )
+    if match:
+        return match.group("info").strip(" .。")
+    url_match = re.search(r"(https?://\S+|www\.\S+)", clean)
+    if url_match:
+        return f"링크에서 신청: {url_match.group(1)}"
+    return None
+
+
 def _extract_target(content: str) -> str | None:
     match = TARGET_RE.search(content)
     if not match:
@@ -74,6 +104,9 @@ def _extract_target(content: str) -> str | None:
 
 
 def _extract_action(title: str, content: str, period: str | None) -> str:
+    explicit = _explicit_application_info(content)
+    if explicit:
+        return explicit
     action_source = CAUTION_RE.sub("", content)
     action_source = action_source.replace(title, "")
     action_source = re.sub(r"(?:신청\s*기간|모집\s*기간|기간)\s*[:：]?\s*\d{1,2}[./-]\d{1,2}.*?(?=\s*(?:제출|신청|지원|등록|확인|참석|접수|$))", "", action_source)
@@ -109,7 +142,8 @@ def _structured_lines(topic: str, content: str, period: str | None = None, deadl
         action = f"{period}까지 {action}" if not action.startswith(period) else action
     elif deadline:
         action = f"{deadline}까지 {action}" if not action.startswith(deadline) else action
-    lines.append(f"할일: [{action}]")
+    label = _action_label(topic, clean_content, action, period)
+    lines.append(f"{label}: [{action}]")
     lines.append(f"유의: [{_extract_caution(clean_content)}]")
     return lines
 
@@ -128,10 +162,15 @@ def _fallback_summary(title: str, content: str) -> str:
         deadline = until_match.group("date").replace(" ", "")
         return "\n".join(_structured_lines(topic, clean_content, deadline=deadline))
 
+    if _explicit_application_info(clean_content):
+        return "\n".join(_structured_lines(topic, clean_content))
+
     first_sentence = re.split(r"(?<=[.!?。])\s+", clean_content)[0].strip()
     if first_sentence:
-        return f"핵심: [{topic}]\n대상: [해당 공지 확인]\n할일: [공지 내용 확인 후 {_action_verb(title, content)}]\n유의: [{first_sentence[:100]}]"
-    return f"핵심: [{topic[:100]}]\n대상: [해당 공지 확인]\n할일: [공지 내용 확인]\n유의: [해당 없음]"
+        action = f"공지 내용 확인 후 {_action_verb(title, content)}"
+        label = _action_label(title, clean_content, action)
+        return f"핵심: [{topic}]\n대상: [해당 공지 확인]\n{label}: [{action}]\n유의: [{first_sentence[:100]}]"
+    return f"핵심: [{topic[:100]}]\n대상: [해당 공지 확인]\n확인: [공지 내용 확인]\n유의: [해당 없음]"
 
 
 def summarize_notice(title: str, content: str, client=None, settings: AISettings | None = None) -> str:
