@@ -224,6 +224,7 @@ function App() {
           )}
           {message && <button className="toast" onClick={() => setMessage("")}>{message}</button>}
           <div className="content">
+            <div className="screen-motion" key={screen}>
             {screen === "login" && <Login onLogin={login} />}
             {screen === "profile" && <Profile user={user} sources={sources} tags={tags} onSave={saveProfile} />}
             {screen === "feed" && <Feed notices={notices} filter={feedFilter} setFilter={setFeedFilter} openDetail={openDetail} toggleBookmark={toggleBookmark} crawlStatus={crawlStatus} refreshStatus={refreshHome} animatedNoticeIds={animatedNoticeIds} />}
@@ -237,6 +238,7 @@ function App() {
             {screen === "notiflist" && <NotificationList notifications={notifications} token={token} reload={loadNotifications} openDetail={openDetail} />}
             {screen === "mypage" && <MyPage user={user} setScreen={setScreen} />}
             {screen === "appsettings" && <AppSettings user={user} token={token} refresh={async () => { await loadBase(); await loadFeed(); }} />}
+            </div>
           </div>
           {authed && screen !== "profile" && screen !== "login" && <BottomNav current={screen} setScreen={setScreen} />}
         </section>
