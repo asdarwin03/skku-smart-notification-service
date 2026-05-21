@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 from .config import AISettings, load_ai_settings
 from .llm_client import ChatCompletionsClient
@@ -8,9 +9,9 @@ from .llm_client import ChatCompletionsClient
 KEYWORDS = {
     "장학금": ["장학", "등록금", "지원금"],
     "취업·인턴": ["취업", "인턴", "채용", "커리어"],
-    "교환학생": ["교환학생", "해외", "파견"],
+    "교환학생": ["교환학생", "교환 학생", "파견 교환", "교환 파견", "해외 파견 교환"],
     "연구·학술": ["연구", "학술", "논문"],
-    "AI": ["AI", "인공지능", "머신러닝", "딥러닝"],
+    "AI": ["AI", "LLM", "RAG", "인공지능", "머신러닝", "딥러닝"],
     "세미나": ["세미나", "특강", "강연"],
     "행사·공모전": ["행사", "공모전", "대회", "캠프"],
     "학사·수강": ["학사", "수강", "수업", "졸업"],
@@ -22,11 +23,18 @@ def _fallback_tags(title: str, content: str, known_tags: list[str]) -> list[str]
     selected = []
     for tag in known_tags:
         terms = KEYWORDS.get(tag, [tag])
-        if any(term.lower() in text for term in terms):
+        if any(_term_matches(text, term) for term in terms):
             selected.append(tag)
     if selected:
         return selected[:4]
     return ["학사·수강"] if "학사·수강" in known_tags else []
+
+
+def _term_matches(text: str, term: str) -> bool:
+    normalized = term.lower()
+    if normalized in {"ai", "llm", "rag"}:
+        return re.search(rf"(?<![a-z0-9]){re.escape(normalized)}(?![a-z0-9])", text) is not None
+    return normalized in text
 
 
 def _parse_tag_response(response: str, known_tags: list[str]) -> list[str]:

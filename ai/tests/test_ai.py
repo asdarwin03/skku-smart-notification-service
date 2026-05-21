@@ -83,6 +83,27 @@ def test_classify_tags_uses_known_srs_tags():
     assert set(tags).issubset(set(KNOWN_TAGS))
 
 
+def test_classify_tags_does_not_mark_overseas_hiring_as_exchange_student():
+    tags = classify_tags(
+        "[채용/모집] 글로벌 인턴십 및 취업 설명회",
+        "해외 기업 인턴십, 채용 상담, 취업 특강을 진행합니다.",
+        KNOWN_TAGS,
+    )
+
+    assert "취업·인턴" in tags
+    assert "교환학생" not in tags
+
+
+def test_classify_tags_does_not_mark_email_text_as_ai():
+    tags = classify_tags(
+        "[학사] 수강 신청 문의 안내",
+        "문의는 gimjaehyun@skku.edu 로 보내주세요.",
+        KNOWN_TAGS,
+    )
+
+    assert "AI" not in tags
+
+
 class FakeClient:
     def __init__(self, response: str):
         self.response = response

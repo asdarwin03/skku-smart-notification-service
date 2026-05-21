@@ -94,6 +94,29 @@ def test_parse_notice_detail_preserves_safe_original_content_html():
     assert "style=" not in notice.content_html
 
 
+def test_parse_notice_detail_extracts_deadline_from_title_date():
+    notice = parse_notice_detail(
+        DETAIL_HTML.replace("[학사] AI 세미나 신청 안내", "[채용/모집] KOICA 프로젝트 봉사단 모집 ~ 5.26.(화) 16:00 마감"),
+        source_id="src-sw",
+        source_url="https://skb.skku.edu/cse/notice.do?articleNo=1001&mode=view",
+    )
+
+    assert notice.deadline == date(2026, 5, 26)
+
+
+def test_parse_notice_detail_extracts_deadline_from_content_range():
+    notice = parse_notice_detail(
+        DETAIL_HTML.replace(
+            "성균관대학교 소프트웨어융합대학에서 AI 세미나를 개최합니다.",
+            "모집기간: 5/20(수) ~ 6/8(월) 17:00 지원서를 제출하세요.",
+        ),
+        source_id="src-sw",
+        source_url="https://skb.skku.edu/cse/notice.do?articleNo=1001&mode=view",
+    )
+
+    assert notice.deadline == date(2026, 6, 8)
+
+
 def test_parse_notice_detail_extracts_current_skku_view_content():
     notice = parse_notice_detail(
         SKKU_INTEGRATION_DETAIL_HTML,

@@ -12,6 +12,11 @@ from ..models import CrawledNotice, Source
 
 
 DATE_RE = re.compile(r"(20\d{2})[.\-/년]\s*(\d{1,2})[.\-/월]\s*(\d{1,2})")
+FULL_DATE_RE = re.compile(r"(?P<year>20\d{2})[.\-/년]\s*(?P<month>\d{1,2})[.\-/월]\s*(?P<day>\d{1,2})")
+SHORT_DATE_RE = re.compile(
+    r"(?<!\d)(?P<month>\d{1,2})\s*[./월]\s*(?P<day>\d{1,2})"
+    r"(?:\s*일)?(?:\s*\([^)]+\))?(?:\s*(?P<time>\d{1,2}:\d{2}))?"
+)
 CONTENT_SELECTORS = [".board-view-content-wrap", ".board-view-content", ".view-content", ".board_view_content", ".viewCont", "article"]
 ALLOWED_TAGS = {
     "a",
@@ -82,6 +87,63 @@ def _extract_date(text: str) -> date:
     return date(int(match.group(1)), int(match.group(2)), int(match.group(3)))
 
 
+def _safe_date(year: int, month: int, day: int) -> date | None:
+    try:
+        return date(year, month, day)
+    except ValueError:
+        return None
+
+
+def _extract_deadline(title: str, content: str, posted_at: date) -> date | None:
+    title_deadline = _date_after_range_marker(_clean(title), posted_at)
+    if title_deadline:
+        return title_deadline
+
+    content_deadline = _date_after_range_marker(_clean(content), posted_at)
+    if content_deadline:
+        return content_deadline
+
+    text = _clean(f"{title} {content}")
+    candidates: list[tuple[int, date]] = []
+    deadline_words = ["마감", "까지", "모집기간", "신청기간", "신청 기간", "접수기간", "접수 기간", "제출기간", "제출 기간", "~"]
+
+    for match in FULL_DATE_RE.finditer(text):
+        parsed = _safe_date(int(match.group("year")), int(match.group("month")), int(match.group("day")))
+        if parsed:
+            candidates.append((match.start(), parsed))
+
+    for match in SHORT_DATE_RE.finditer(text):
+        parsed = _safe_date(posted_at.year, int(match.group("month")), int(match.group("day")))
+        if parsed:
+            candidates.append((match.start(), parsed))
+
+    if not candidates:
+        return None
+
+    relevant = []
+    for position, parsed in candidates:
+        window = text[max(0, position - 35) : min(len(text), position + 45)]
+        if any(word in window for word in deadline_words):
+            relevant.append((position, parsed))
+
+    pool = relevant or candidates
+    return max(pool, key=lambda item: item[0])[1]
+
+
+def _date_after_range_marker(text: str, posted_at: date) -> date | None:
+    marker_match = re.search(r"~|-|부터", text)
+    if not marker_match:
+        return None
+    after_marker = text[marker_match.end() : marker_match.end() + 40]
+    full_match = FULL_DATE_RE.search(after_marker)
+    if full_match:
+        return _safe_date(int(full_match.group("year")), int(full_match.group("month")), int(full_match.group("day")))
+    short_match = SHORT_DATE_RE.search(after_marker)
+    if short_match:
+        return _safe_date(posted_at.year, int(short_match.group("month")), int(short_match.group("day")))
+    return None
+
+
 def _extract_title(soup: BeautifulSoup) -> str:
     for selector in ["h4", "h3", ".board-view-title", ".view-title", "title"]:
         node = soup.select_one(selector)
@@ -143,6 +205,7 @@ def parse_notice_detail(html: str, source_id: str, source_url: str) -> CrawledNo
     content = _extract_content(soup)
     content_html = _sanitize_content_html(_content_node(soup), source_url)
     posted_at = _extract_date(_clean(soup.get_text(" ")))
+    deadline = _extract_deadline(title, content, posted_at)
     return CrawledNotice(
         id=_notice_id(source_id, source_url, title),
         source_id=source_id,
@@ -151,6 +214,7 @@ def parse_notice_detail(html: str, source_id: str, source_url: str) -> CrawledNo
         content_html=content_html,
         source_url=source_url,
         posted_at=posted_at,
+        deadline=deadline,
     )
 
 
