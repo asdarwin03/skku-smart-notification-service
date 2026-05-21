@@ -209,6 +209,17 @@ def test_deadline_soon_uses_current_day_window():
     assert notices["crawl-humanities-exchange"]["is_deadline_soon"] is True
 
 
+def test_deadline_filter_only_returns_deadline_soon_not_all_future_deadlines():
+    response = client.get("/api/notices", params={"filter": "deadline"}, headers=auth_headers())
+
+    assert response.status_code == 200
+    notice_ids = {notice["id"] for notice in response.json()["items"]}
+    assert "crawl-natural-scholarship" in notice_ids
+    assert "crawl-humanities-exchange" in notice_ids
+    assert "crawl-gba-intern" not in notice_ids
+    assert "crawl-sw-ai" not in notice_ids
+
+
 def test_app_setting_can_show_expired_notices():
     headers = auth_headers()
     response = client.put("/api/settings/app", json={"show_expired": True}, headers=headers)
@@ -224,6 +235,14 @@ def test_search_supports_tag_and_not_operator():
     for notice in response.json()["items"]:
         assert "AI" in notice["tags"]
         assert "장학금" not in notice["tags"]
+
+
+def test_search_matches_split_terms_across_title_and_content():
+    response = client.get("/api/search", params={"q": "AI 분석"}, headers=auth_headers())
+
+    assert response.status_code == 200
+    notice_ids = {notice["id"] for notice in response.json()["items"]}
+    assert "crawl-humanities-ai" in notice_ids
 
 
 def test_search_rejects_empty_query():

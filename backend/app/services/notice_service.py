@@ -6,15 +6,25 @@ from .. import repository
 from ..models import Notice, NoticeView, User
 
 
+def is_expired(notice: Notice) -> bool:
+    return bool(notice.deadline and notice.deadline < date.today())
+
+
+def is_deadline_soon(notice: Notice) -> bool:
+    today = date.today()
+    return bool(notice.deadline and today <= notice.deadline <= today + timedelta(days=3))
+
+
 def to_notice_view(notice: Notice, user: User) -> NoticeView:
     bookmark = repository.get_bookmark(user.id, notice.id)
-    today = date.today()
+    data = notice.model_dump()
+    data["is_expired"] = is_expired(notice)
     return NoticeView(
-        **notice.model_dump(),
+        **data,
         source_name=repository.source_name(notice.source_id),
         is_bookmarked=bookmark is not None,
         is_read=repository.is_read(notice.id),
-        is_deadline_soon=bool(notice.deadline and today <= notice.deadline <= today + timedelta(days=3)),
+        is_deadline_soon=is_deadline_soon(notice),
         deadline_alert=bool(bookmark and bookmark.deadline_alert),
     )
 
@@ -42,9 +52,9 @@ def list_feed(user: User, filter_name: str = "interest") -> list[NoticeView]:
     for notice in repository.list_notices():
         if not _matches_feed_filter(notice, user, filter_name):
             continue
-        if notice.is_expired and not user.app_settings.show_expired:
+        if is_expired(notice) and not user.app_settings.show_expired:
             continue
-        if filter_name == "deadline" and not (notice.deadline and not notice.is_expired):
+        if filter_name == "deadline" and not is_deadline_soon(notice):
             continue
         if filter_name == "unread" and repository.is_read(notice.id):
             continue

@@ -50,7 +50,7 @@ function App() {
   const [saved, setSaved] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [selected, setSelected] = useState(null);
-  const [query, setQuery] = useState("#AI & !장학금");
+  const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [message, setMessage] = useState("");
   const [feedFilter, setFeedFilter] = useState("interest");
@@ -210,7 +210,7 @@ function App() {
             {screen === "feed" && <Feed notices={notices} filter={feedFilter} setFilter={setFeedFilter} openDetail={openDetail} toggleBookmark={toggleBookmark} crawlStatus={crawlStatus} refreshStatus={refreshHome} />}
             {screen === "detail" && selected && <Detail notice={selected} toggleBookmark={toggleBookmark} toggleDeadlineAlert={toggleDeadlineAlert} />}
             {screen === "search" && <SearchScreen query={query} setQuery={setQuery} tags={tags} doSearch={doSearch} />}
-            {screen === "results" && <NoticeList notices={results} openDetail={openDetail} toggleBookmark={toggleBookmark} empty="검색 결과가 없습니다." />}
+            {screen === "results" && <SearchResults query={query} results={results} openDetail={openDetail} toggleBookmark={toggleBookmark} setScreen={setScreen} />}
             {screen === "saved" && <NoticeList notices={saved} openDetail={openDetail} toggleBookmark={toggleBookmark} empty="저장한 공지가 없습니다." />}
             {screen === "subscription" && <Subscription user={user} sources={sources} token={token} refresh={loadBase} setMessage={setMessage} />}
             {screen === "tags" && <TagSettings user={user} tags={tags} token={token} refresh={loadBase} />}
@@ -352,7 +352,11 @@ function SummaryBlock({ summary, compact = false }) {
 }
 
 function SearchScreen({ query, setQuery, tags, doSearch }) {
-  return <div className="stack"><div className="search-box"><Search size={18} /><input value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && doSearch()} /></div><button className="primary" onClick={() => doSearch()}>검색</button><Section title="추천 태그"><div className="chips">{tags.map((tag) => <button className="chip" key={tag} onClick={() => doSearch(`#${tag}`)}>#{tag}</button>)}</div></Section><Section title="최근 검색어"><button className="list-row" onClick={() => doSearch("#AI & !장학금")}>#AI & !장학금</button><button className="list-row" onClick={() => doSearch("인턴 | 교환학생")}>인턴 | 교환학생</button></Section></div>;
+  return <div className="stack"><div className="search-box"><Search size={18} /><input value={query} placeholder="검색어를 입력하세요" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && doSearch()} /></div><button className="primary" onClick={() => doSearch()}>검색</button><Section title="추천 태그"><div className="chips">{tags.map((tag) => <button className="chip" key={tag} onClick={() => doSearch(`#${tag}`)}>#{tag}</button>)}</div></Section><Section title="최근 검색어"><button className="list-row" onClick={() => doSearch("#AI & !장학금")}>#AI & !장학금</button><button className="list-row" onClick={() => doSearch("인턴 | 교환학생")}>인턴 | 교환학생</button></Section></div>;
+}
+
+function SearchResults({ query, results, openDetail, toggleBookmark, setScreen }) {
+  return <div className="stack"><div className="result-summary"><span>검색어</span><b>{query}</b><em>{results.length}개 결과</em><button onClick={() => setScreen("search")}>검색 수정</button></div><NoticeList notices={results} openDetail={openDetail} toggleBookmark={toggleBookmark} empty="검색 결과가 없습니다." /></div>;
 }
 
 function Subscription({ user, sources, token, refresh, setMessage }) {
