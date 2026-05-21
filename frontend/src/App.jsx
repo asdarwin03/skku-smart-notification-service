@@ -46,6 +46,7 @@ function App() {
   const [results, setResults] = useState([]);
   const [message, setMessage] = useState("");
   const [feedFilter, setFeedFilter] = useState("interest");
+  const [crawlStatus, setCrawlStatus] = useState(null);
 
   const authed = Boolean(token);
 
@@ -76,12 +77,23 @@ function App() {
     setNotifications(data.items);
   }
 
+  async function loadCrawlStatus(nextToken = token) {
+    if (!nextToken) return;
+    try {
+      const data = await request("/crawl/status", {}, nextToken);
+      setCrawlStatus(data);
+    } catch (error) {
+      setCrawlStatus({ enabled: false, last_error: error.message });
+    }
+  }
+
   async function login() {
     try {
       const data = await request("/auth/login", { method: "POST" });
       setToken(data.token);
       setUser(data.user);
       await loadBase(data.token);
+      await loadCrawlStatus(data.token);
       setScreen(data.is_new_user ? "profile" : "feed");
     } catch (error) {
       setMessage(error.message || "로그인 요청에 실패했습니다. 백엔드 서버가 실행 중인지 확인해주세요.");
@@ -93,6 +105,13 @@ function App() {
     if (screen === "saved") loadSaved();
     if (screen === "notiflist") loadNotifications();
   }, [screen, feedFilter, token]);
+
+  useEffect(() => {
+    if (screen !== "feed" || !token) return;
+    loadCrawlStatus();
+    const timer = window.setInterval(() => loadCrawlStatus(), 15000);
+    return () => window.clearInterval(timer);
+  }, [screen, token]);
 
   async function openDetail(id) {
     const detail = await request(`/notices/${id}`, {}, token);
@@ -170,7 +189,7 @@ function App() {
           <div className="content">
             {screen === "login" && <Login onLogin={login} />}
             {screen === "profile" && <Profile user={user} sources={sources} tags={tags} onSave={saveProfile} />}
-            {screen === "feed" && <Feed notices={notices} filter={feedFilter} setFilter={setFeedFilter} openDetail={openDetail} toggleBookmark={toggleBookmark} />}
+            {screen === "feed" && <Feed notices={notices} filter={feedFilter} setFilter={setFeedFilter} openDetail={openDetail} toggleBookmark={toggleBookmark} crawlStatus={crawlStatus} refreshStatus={loadCrawlStatus} />}
             {screen === "detail" && selected && <Detail notice={selected} toggleBookmark={toggleBookmark} toggleDeadlineAlert={toggleDeadlineAlert} />}
             {screen === "search" && <SearchScreen query={query} setQuery={setQuery} tags={tags} doSearch={doSearch} />}
             {screen === "results" && <NoticeList notices={results} openDetail={openDetail} toggleBookmark={toggleBookmark} empty="검색 결과가 없습니다." />}
@@ -249,13 +268,32 @@ function ChipGrid({ items, selected, label, id, onToggle }) {
   return <div className="chips">{items.map((item) => <button key={id(item)} className={`chip ${selected.includes(id(item)) ? "sel" : ""}`} onClick={() => onToggle(id(item))}>{label(item)}</button>)}</div>;
 }
 
-function Feed({ notices, filter, setFilter, openDetail, toggleBookmark }) {
+function Feed({ notices, filter, setFilter, openDetail, toggleBookmark, crawlStatus, refreshStatus }) {
   return (
     <div className="stack">
+      <NoticeUpdateStatus status={crawlStatus} refreshStatus={refreshStatus} />
       <div className="hero-band"><b>마감 임박 공지</b><span>D-3 이내 공지를 놓치지 마세요.</span></div>
       <div className="filter-row">{[["interest", "내 관심"], ["deadline", "마감 임박"], ["latest", "최신"], ["unread", "읽지 않음"]].map(([id, label]) => <button key={id} className={`chip ${filter === id ? "sel" : ""}`} onClick={() => setFilter(id)}>{label}</button>)}</div>
       <NoticeList notices={notices} openDetail={openDetail} toggleBookmark={toggleBookmark} empty="현재 조건에 해당하는 공지사항이 없습니다." />
     </div>
+  );
+}
+
+function NoticeUpdateStatus({ status, refreshStatus }) {
+  const running = status?.running;
+  const lastResult = status?.last_result;
+  const lastRun = status?.last_run_at?.replace("T", " ");
+  const countText = lastResult ? `최근 ${lastResult.fetched}개 확인 · ${lastResult.added}개 추가` : "백엔드 시작 후 자동 갱신 대기 중";
+  const detail = running
+    ? "백그라운드에서 공지를 확인하고 있습니다"
+    : status?.last_error
+      ? `최근 업데이트 확인 필요: ${status.last_error}`
+      : `${countText}${lastRun ? ` · ${lastRun}` : ""}`;
+  return (
+    <button className={`update-status ${running ? "running" : ""}`} onClick={refreshStatus}>
+      <span>공지사항 업데이트</span>
+      <b>{detail}</b>
+    </button>
   );
 }
 

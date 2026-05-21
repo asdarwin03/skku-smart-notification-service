@@ -200,6 +200,34 @@ label,
   color: #6b410e;
   font-size: 12px;
 }
+.update-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  min-height: 52px;
+  border: 1px solid rgba(15,110,86,.2);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #f6fbf8;
+  color: #276452;
+  text-align: left;
+}
+.update-status span {
+  font-size: 11px;
+  font-weight: 800;
+}
+.update-status b {
+  color: #4e5d58;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.update-status.running {
+  border-color: rgba(15,110,86,.44);
+  background: #e6f5ef;
+}
 .notice-list { display: flex; flex-direction: column; gap: 10px; }
 .notice-card {
   padding: 14px;

@@ -50,6 +50,18 @@ def test_frontend_api_client_falls_back_to_backend_port_for_preview_mode():
     assert "lastError" in api
 
 
+def test_frontend_shows_background_notice_update_status():
+    app = Path("frontend/src/App.jsx").read_text(encoding="utf-8")
+    styles = Path("frontend/src/styles.css").read_text(encoding="utf-8")
+
+    assert "loadCrawlStatus" in app
+    assert 'request("/crawl/status"' in app
+    assert "NoticeUpdateStatus" in app
+    assert "공지사항 업데이트" in app
+    assert "백그라운드에서 공지를 확인하고 있습니다" in app
+    assert "update-status" in styles
+
+
 def test_detail_renders_original_notice_html_when_available():
     app = Path("frontend/src/App.jsx").read_text(encoding="utf-8")
     styles = Path("frontend/src/styles.css").read_text(encoding="utf-8")
