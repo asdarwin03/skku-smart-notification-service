@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fastapi import HTTPException
 
 from skku_sns_ai import are_similar_notices, classify_tags, summarize_notice
 
-from .models import Bookmark, CrawledNotice, Notification, Notice, Source, User
+from .models import Bookmark, CrawledNotice, Notification, NotificationView, Notice, Source, User
 from .seed_data import seed_sources, seed_user
 from .storage import (
     load_bookmarks,
@@ -104,6 +104,34 @@ def _notice_from_crawled(crawled: CrawledNotice) -> Notice:
     )
 
 
+def _notification_tags_for(next_user: User) -> list[str]:
+    return next_user.notification_settings.tag_filters or next_user.subscribed_tags
+
+
+def _matches_notification_interest(notice: Notice, next_user: User) -> bool:
+    tags = _notification_tags_for(next_user)
+    return not tags or bool(set(notice.tags) & set(tags))
+
+
+def _ensure_notification(notice: Notice, notification_type: str, next_user: User | None = None) -> bool:
+    target_user = next_user or user
+    if not target_user.notification_settings.enabled:
+        return False
+    if notification_type == "new_notice" and not _matches_notification_interest(notice, target_user):
+        return False
+    notification_id = f"notif-{notification_type}-{notice.id}"
+    if notification_id in notifications:
+        return False
+    notifications[notification_id] = Notification(
+        id=notification_id,
+        user_id=target_user.id,
+        notice_id=notice.id,
+        type=notification_type,
+        sent_at=datetime.now(),
+    )
+    return True
+
+
 def upsert_crawled_notices(crawled_items: list[CrawledNotice]) -> dict:
     added = 0
     updated = 0
@@ -126,9 +154,11 @@ def upsert_crawled_notices(crawled_items: list[CrawledNotice]) -> dict:
             duplicates += 1
             continue
         notices[incoming.id] = incoming
+        _ensure_notification(incoming, "new_notice")
         added += 1
     if added or updated:
         save_notices(list(notices.values()))
+        save_notifications(list(notifications.values()))
     return {"added": added, "updated": updated, "duplicates": duplicates}
 
 
@@ -167,6 +197,8 @@ def set_deadline_alert(user_id: str, notice_id: str) -> bool:
     assert bookmark is not None
     bookmark.deadline_alert = not bookmark.deadline_alert
     bookmarks[bookmark.id] = bookmark
+    if bookmark.deadline_alert:
+        _ensure_deadline_reminder(notice, user_id)
     save_bookmarks(list(bookmarks.values()))
     return bookmark.deadline_alert
 
@@ -187,6 +219,38 @@ def is_read(notice_id: str) -> bool:
 
 def list_notifications(user_id: str) -> list[Notification]:
     return [notification for notification in notifications.values() if notification.user_id == user_id]
+
+
+def to_notification_view(notification: Notification) -> NotificationView:
+    notice = get_notice(notification.notice_id)
+    return NotificationView(
+        **notification.model_dump(),
+        notice_title=notice.title,
+        notice_source_name=source_name(notice.source_id),
+        notice_deadline=notice.deadline,
+    )
+
+
+def _ensure_deadline_reminder(notice: Notice, user_id: str) -> bool:
+    if notice.deadline is None or notice.is_expired:
+        return False
+    today = datetime.now().date()
+    if not today <= notice.deadline <= today + timedelta(days=3):
+        return False
+    created = _ensure_notification(notice, "deadline_reminder")
+    if created:
+        save_notifications(list(notifications.values()))
+    return created
+
+
+def sync_deadline_reminders(user_id: str) -> None:
+    changed = False
+    for bookmark in list_bookmarks(user_id):
+        if not bookmark.deadline_alert:
+            continue
+        changed = _ensure_deadline_reminder(get_notice(bookmark.notice_id), user_id) or changed
+    if changed:
+        save_notifications(list(notifications.values()))
 
 
 def state_counts() -> dict[str, int]:

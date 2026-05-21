@@ -122,5 +122,11 @@ class NoticeView(Notice):
     deadline_alert: bool
 
 
+class NotificationView(Notification):
+    notice_title: str
+    notice_source_name: str
+    notice_deadline: date | None = None
+
+
 class ItemsResponse(BaseModel):
     items: list

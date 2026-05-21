@@ -8,12 +8,13 @@ from ..models import Notice, NoticeView, User
 
 def to_notice_view(notice: Notice, user: User) -> NoticeView:
     bookmark = repository.get_bookmark(user.id, notice.id)
+    today = date.today()
     return NoticeView(
         **notice.model_dump(),
         source_name=repository.source_name(notice.source_id),
         is_bookmarked=bookmark is not None,
         is_read=repository.is_read(notice.id),
-        is_deadline_soon=bool(notice.deadline and date(2026, 5, 20) <= notice.deadline <= date(2026, 5, 20) + timedelta(days=3)),
+        is_deadline_soon=bool(notice.deadline and today <= notice.deadline <= today + timedelta(days=3)),
         deadline_alert=bool(bookmark and bookmark.deadline_alert),
     )
 

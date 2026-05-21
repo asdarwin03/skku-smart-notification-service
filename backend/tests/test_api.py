@@ -201,6 +201,14 @@ def test_latest_feed_includes_all_sources_not_only_subscriptions():
     assert "src-natural" in source_ids
 
 
+def test_deadline_soon_uses_current_day_window():
+    response = client.get("/api/notices", params={"filter": "latest"}, headers=auth_headers())
+
+    assert response.status_code == 200
+    notices = {notice["id"]: notice for notice in response.json()["items"]}
+    assert notices["crawl-humanities-exchange"]["is_deadline_soon"] is True
+
+
 def test_app_setting_can_show_expired_notices():
     headers = auth_headers()
     response = client.put("/api/settings/app", json={"show_expired": True}, headers=headers)
@@ -240,6 +248,33 @@ def test_deadline_alert_requires_deadline():
     response = client.post(f"/api/notices/{no_deadline['id']}/deadline-alert", headers=headers)
     assert response.status_code == 400
     assert "마감일" in response.json()["detail"]
+
+
+def test_new_notice_notifications_are_generated_for_interest_tags():
+    response = client.get("/api/notifications", headers=auth_headers())
+
+    assert response.status_code == 200
+    notifications = response.json()["items"]
+    notice_ids = {item["notice_id"] for item in notifications if item["type"] == "new_notice"}
+    assert "crawl-sw-ai" in notice_ids
+    assert "crawl-humanities-ai" in notice_ids
+    assert "crawl-humanities-exchange" not in notice_ids
+    first = notifications[0]
+    assert first["notice_title"]
+    assert first["notice_source_name"]
+
+
+def test_deadline_alert_creates_deadline_reminder_notification():
+    headers = auth_headers()
+    notice_id = "crawl-natural-scholarship"
+
+    response = client.post(f"/api/notices/{notice_id}/deadline-alert", headers=headers)
+    assert response.status_code == 200
+
+    notifications = client.get("/api/notifications", headers=headers).json()["items"]
+    reminder = next(item for item in notifications if item["notice_id"] == notice_id and item["type"] == "deadline_reminder")
+    assert reminder["notice_title"] == "이공계 장학금 신청 공지"
+    assert reminder["notice_deadline"] == "2026-05-22"
 
 
 def test_notification_can_be_marked_read():

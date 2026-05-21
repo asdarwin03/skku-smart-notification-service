@@ -75,13 +75,13 @@ function App() {
     setNotices(data.items);
   }
 
-  async function loadSaved() {
-    const data = await request("/bookmarks", {}, token);
+  async function loadSaved(nextToken = token) {
+    const data = await request("/bookmarks", {}, nextToken);
     setSaved(data.items);
   }
 
-  async function loadNotifications() {
-    const data = await request("/notifications", {}, token);
+  async function loadNotifications(nextToken = token) {
+    const data = await request("/notifications", {}, nextToken);
     setNotifications(data.items);
   }
 
@@ -102,6 +102,7 @@ function App() {
       setUser(data.user);
       await loadBase(data.token);
       await loadCrawlStatus(data.token);
+      await loadNotifications(data.token);
       setScreen(data.is_new_user ? "profile" : "feed");
     } catch (error) {
       setMessage(error.message || "로그인 요청에 실패했습니다. 백엔드 서버가 실행 중인지 확인해주세요.");
@@ -117,9 +118,17 @@ function App() {
   useEffect(() => {
     if (screen !== "feed" || !token) return;
     loadCrawlStatus();
-    const timer = window.setInterval(() => loadCrawlStatus(), 15000);
+    loadNotifications();
+    const timer = window.setInterval(() => {
+      loadCrawlStatus();
+      loadNotifications();
+    }, 15000);
     return () => window.clearInterval(timer);
   }, [screen, token]);
+
+  async function refreshHome() {
+    await Promise.all([loadCrawlStatus(), loadFeed(), loadNotifications()]);
+  }
 
   async function openDetail(id) {
     const detail = await request(`/notices/${id}`, {}, token);
@@ -140,6 +149,7 @@ function App() {
     try {
       await request(`/notices/${selected.id}/deadline-alert`, { method: "POST" }, token);
       setSelected(await request(`/notices/${selected.id}`, {}, token));
+      await loadNotifications();
     } catch (error) {
       setMessage(error.message);
     }
@@ -190,22 +200,22 @@ function App() {
           {screen !== "login" && (
             <>
               <StatusBar />
-              <TopBar title={shellTitle} screen={screen} goBack={() => setScreen(previous)} goSearch={() => setScreen("search")} goNotifications={() => setScreen("notiflist")} />
+              <TopBar title={shellTitle} screen={screen} unreadCount={notifications.filter((item) => !item.is_read).length} goBack={() => setScreen(previous)} goSearch={() => setScreen("search")} goNotifications={() => setScreen("notiflist")} />
             </>
           )}
           {message && <button className="toast" onClick={() => setMessage("")}>{message}</button>}
           <div className="content">
             {screen === "login" && <Login onLogin={login} />}
             {screen === "profile" && <Profile user={user} sources={sources} tags={tags} onSave={saveProfile} />}
-            {screen === "feed" && <Feed notices={notices} filter={feedFilter} setFilter={setFeedFilter} openDetail={openDetail} toggleBookmark={toggleBookmark} crawlStatus={crawlStatus} refreshStatus={loadCrawlStatus} />}
+            {screen === "feed" && <Feed notices={notices} filter={feedFilter} setFilter={setFeedFilter} openDetail={openDetail} toggleBookmark={toggleBookmark} crawlStatus={crawlStatus} refreshStatus={refreshHome} />}
             {screen === "detail" && selected && <Detail notice={selected} toggleBookmark={toggleBookmark} toggleDeadlineAlert={toggleDeadlineAlert} />}
             {screen === "search" && <SearchScreen query={query} setQuery={setQuery} tags={tags} doSearch={doSearch} />}
             {screen === "results" && <NoticeList notices={results} openDetail={openDetail} toggleBookmark={toggleBookmark} empty="검색 결과가 없습니다." />}
             {screen === "saved" && <NoticeList notices={saved} openDetail={openDetail} toggleBookmark={toggleBookmark} empty="저장한 공지가 없습니다." />}
             {screen === "subscription" && <Subscription user={user} sources={sources} token={token} refresh={loadBase} setMessage={setMessage} />}
             {screen === "tags" && <TagSettings user={user} tags={tags} token={token} refresh={loadBase} />}
-            {screen === "notifications" && <NotificationSettings user={user} token={token} refresh={loadBase} />}
-            {screen === "notiflist" && <NotificationList notifications={notifications} token={token} reload={loadNotifications} />}
+            {screen === "notifications" && <NotificationSettings user={user} tags={tags} token={token} refresh={loadBase} />}
+            {screen === "notiflist" && <NotificationList notifications={notifications} token={token} reload={loadNotifications} openDetail={openDetail} />}
             {screen === "mypage" && <MyPage user={user} setScreen={setScreen} />}
             {screen === "appsettings" && <AppSettings user={user} token={token} refresh={async () => { await loadBase(); await loadFeed(); }} />}
           </div>
@@ -220,14 +230,14 @@ function StatusBar() {
   return <div className="status-bar"><span>13:23</span><span>LTE 82%</span></div>;
 }
 
-function TopBar({ title, screen, goBack, goSearch, goNotifications }) {
+function TopBar({ title, screen, unreadCount, goBack, goSearch, goNotifications }) {
   const canBack = !["feed", "search", "saved", "mypage"].includes(screen);
   return (
     <div className="topbar">
       {canBack && <button className="icon-btn" onClick={goBack}><ChevronLeft size={20} /></button>}
       <h1>{title}</h1>
       <button className="icon-btn" onClick={goSearch}><Search size={19} /></button>
-      <button className="icon-btn" onClick={goNotifications}><Bell size={19} /><span className="dot" /></button>
+      <button className="icon-btn" onClick={goNotifications}><Bell size={19} />{unreadCount > 0 && <span className="dot" />}</button>
     </div>
   );
 }
@@ -362,13 +372,18 @@ function TagSettings({ user, tags, token, refresh }) {
   return <div className="stack"><ChipGrid items={tags} selected={selected} label={(item) => item} id={(item) => item} onToggle={(id) => setSelected(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])} /><button className="primary" onClick={async () => { await request("/settings/tags", { method: "PUT", body: JSON.stringify({ tags: selected }) }, token); await refresh(); }}>관심 태그 저장</button></div>;
 }
 
-function NotificationSettings({ user, token, refresh }) {
+function NotificationSettings({ user, tags, token, refresh }) {
   const [enabled, setEnabled] = useState(user.notification_settings.enabled);
-  return <div className="stack"><Section title="푸시 알림"><label className="toggle-row"><span>신규 공지 알림</span><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /></label><p className="muted">방해 금지 시간 23:00-07:00</p></Section><button className="primary" onClick={async () => { await request("/settings/notifications", { method: "PUT", body: JSON.stringify({ ...user.notification_settings, enabled }) }, token); await refresh(); }}>알림 설정 저장</button></div>;
+  const [tagFilters, setTagFilters] = useState(user.notification_settings.tag_filters.length ? user.notification_settings.tag_filters : user.subscribed_tags);
+  const [dndStart, setDndStart] = useState(user.notification_settings.dnd_start);
+  const [dndEnd, setDndEnd] = useState(user.notification_settings.dnd_end);
+  const toggleTag = (tag) => setTagFilters(tagFilters.includes(tag) ? tagFilters.filter((item) => item !== tag) : [...tagFilters, tag]);
+  return <div className="stack"><Section title="푸시 알림"><label className="toggle-row"><span>신규 공지 알림</span><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /></label><p className="muted">선택한 태그 공지와 마감 리마인더를 알림 목록에 표시합니다.</p></Section><Section title="알림 태그"><ChipGrid items={tags} selected={tagFilters} label={(item) => item} id={(item) => item} onToggle={toggleTag} /></Section><Section title="방해 금지 시간"><div className="time-row"><input type="time" value={dndStart} onChange={(e) => setDndStart(e.target.value)} /><span>부터</span><input type="time" value={dndEnd} onChange={(e) => setDndEnd(e.target.value)} /><span>까지</span></div></Section><button className="primary" onClick={async () => { await request("/settings/notifications", { method: "PUT", body: JSON.stringify({ enabled, tag_filters: tagFilters, dnd_start: dndStart, dnd_end: dndEnd }) }, token); await refresh(); }}>알림 설정 저장</button></div>;
 }
 
-function NotificationList({ notifications, token, reload }) {
-  return <div className="stack">{notifications.map((item) => <button className={`notification ${item.is_read ? "" : "unread"}`} key={item.id} onClick={async () => { await request(`/notifications/${item.id}/read`, { method: "POST" }, token); await reload(); }}><b>{item.type === "new_notice" ? "신규 공지" : "마감 리마인더"}</b><span>{item.is_read ? "읽음" : "읽지 않음"}</span></button>)}</div>;
+function NotificationList({ notifications, token, reload, openDetail }) {
+  if (!notifications.length) return <div className="empty">알림이 없습니다.</div>;
+  return <div className="stack">{notifications.map((item) => <button className={`notification ${item.is_read ? "" : "unread"}`} key={item.id} onClick={async () => { await request(`/notifications/${item.id}/read`, { method: "POST" }, token); await reload(); await openDetail(item.notice_id); }}><span><b>{item.type === "new_notice" ? "신규 공지" : "마감 리마인더"}</b><small>{item.notice_source_name}</small><strong>{item.notice_title}</strong>{item.notice_deadline && <em>{fmt(item.notice_deadline)}</em>}</span><i>{item.is_read ? "읽음" : "읽지 않음"}</i></button>)}</div>;
 }
 
 function MyPage({ user, setScreen }) {
