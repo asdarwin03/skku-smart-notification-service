@@ -1,5 +1,5 @@
 import { Bell, Bookmark, BookmarkCheck, ChevronLeft, Home, Search, Settings, User, Tags, School, SlidersHorizontal } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { request } from "./api";
 
 const defaultNotification = { enabled: true, tag_filters: ["AI"], dnd_start: "23:00", dnd_end: "07:00" };
@@ -55,6 +55,9 @@ function App() {
   const [message, setMessage] = useState("");
   const [feedFilter, setFeedFilter] = useState("interest");
   const [crawlStatus, setCrawlStatus] = useState(null);
+  const [animatedNoticeIds, setAnimatedNoticeIds] = useState([]);
+  const previousNoticeIds = useRef(new Set());
+  const previousFeedFilter = useRef(feedFilter);
 
   const authed = Boolean(token);
 
@@ -72,6 +75,16 @@ function App() {
   async function loadFeed(filter = feedFilter) {
     if (!token) return;
     const data = await request(`/notices?filter=${filter}`, {}, token);
+    const nextIds = new Set(data.items.map((item) => item.id));
+    const addedIds = data.items.map((item) => item.id).filter((id) => !previousNoticeIds.current.has(id));
+    const sameFilter = previousFeedFilter.current === filter;
+    if (sameFilter && previousNoticeIds.current.size > 0 && addedIds.length) {
+      setAnimatedNoticeIds(addedIds);
+    } else if (!sameFilter) {
+      setAnimatedNoticeIds([]);
+    }
+    previousNoticeIds.current = nextIds;
+    previousFeedFilter.current = filter;
     setNotices(data.items);
   }
 
@@ -114,6 +127,12 @@ function App() {
     if (screen === "saved") loadSaved();
     if (screen === "notiflist") loadNotifications();
   }, [screen, feedFilter, token]);
+
+  useEffect(() => {
+    if (!animatedNoticeIds.length) return;
+    const timer = window.setTimeout(() => setAnimatedNoticeIds([]), 1800);
+    return () => window.clearTimeout(timer);
+  }, [animatedNoticeIds]);
 
   useEffect(() => {
     if (screen !== "feed" || !token) return;
@@ -207,7 +226,7 @@ function App() {
           <div className="content">
             {screen === "login" && <Login onLogin={login} />}
             {screen === "profile" && <Profile user={user} sources={sources} tags={tags} onSave={saveProfile} />}
-            {screen === "feed" && <Feed notices={notices} filter={feedFilter} setFilter={setFeedFilter} openDetail={openDetail} toggleBookmark={toggleBookmark} crawlStatus={crawlStatus} refreshStatus={refreshHome} />}
+            {screen === "feed" && <Feed notices={notices} filter={feedFilter} setFilter={setFeedFilter} openDetail={openDetail} toggleBookmark={toggleBookmark} crawlStatus={crawlStatus} refreshStatus={refreshHome} animatedNoticeIds={animatedNoticeIds} />}
             {screen === "detail" && selected && <Detail notice={selected} toggleBookmark={toggleBookmark} toggleDeadlineAlert={toggleDeadlineAlert} />}
             {screen === "search" && <SearchScreen query={query} setQuery={setQuery} tags={tags} doSearch={doSearch} />}
             {screen === "results" && <SearchResults query={query} results={results} openDetail={openDetail} toggleBookmark={toggleBookmark} setScreen={setScreen} />}
@@ -286,12 +305,12 @@ function ChipGrid({ items, selected, label, id, onToggle }) {
   return <div className="chips">{items.map((item) => <button key={id(item)} className={`chip ${selected.includes(id(item)) ? "sel" : ""}`} onClick={() => onToggle(id(item))}>{label(item)}</button>)}</div>;
 }
 
-function Feed({ notices, filter, setFilter, openDetail, toggleBookmark, crawlStatus, refreshStatus }) {
+function Feed({ notices, filter, setFilter, openDetail, toggleBookmark, crawlStatus, refreshStatus, animatedNoticeIds }) {
   return (
     <div className="stack">
       <NoticeUpdateStatus status={crawlStatus} refreshStatus={refreshStatus} />
       <div className="filter-row">{feedFilters.map(([id, label]) => <button key={id} className={`chip ${filter === id ? "sel" : ""}`} onClick={() => setFilter(id)}>{label}</button>)}</div>
-      <NoticeList notices={notices} openDetail={openDetail} toggleBookmark={toggleBookmark} empty="현재 조건에 해당하는 공지사항이 없습니다." />
+      <NoticeList notices={notices} openDetail={openDetail} toggleBookmark={toggleBookmark} empty="현재 조건에 해당하는 공지사항이 없습니다." animatedNoticeIds={animatedNoticeIds} />
     </div>
   );
 }
@@ -314,14 +333,14 @@ function NoticeUpdateStatus({ status, refreshStatus }) {
   );
 }
 
-function NoticeList({ notices, openDetail, toggleBookmark, empty }) {
+function NoticeList({ notices, openDetail, toggleBookmark, empty, animatedNoticeIds = [] }) {
   if (!notices.length) return <div className="empty">{empty}</div>;
-  return <div className="notice-list">{notices.map((notice) => <NoticeCard key={notice.id} notice={notice} openDetail={openDetail} toggleBookmark={toggleBookmark} />)}</div>;
+  return <div className="notice-list">{notices.map((notice, index) => <NoticeCard key={notice.id} notice={notice} index={index} isNew={animatedNoticeIds.includes(notice.id)} openDetail={openDetail} toggleBookmark={toggleBookmark} />)}</div>;
 }
 
-function NoticeCard({ notice, openDetail, toggleBookmark }) {
+function NoticeCard({ notice, index = 0, isNew = false, openDetail, toggleBookmark }) {
   return (
-    <article className="notice-card" onClick={() => openDetail(notice.id)}>
+    <article className={`notice-card ${isNew ? "is-new" : ""}`} style={{ "--stagger": index }} onClick={() => openDetail(notice.id)}>
       <div className="card-top"><span>{notice.source_name}</span>{notice.is_deadline_soon && <b>D-day</b>}</div>
       <h2>{notice.title}</h2>
       {notice.ai_summary && <SummaryBlock summary={notice.ai_summary} compact />}

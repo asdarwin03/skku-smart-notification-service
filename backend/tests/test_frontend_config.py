@@ -70,3 +70,15 @@ def test_detail_renders_original_notice_html_when_available():
     assert "dangerouslySetInnerHTML" in app
     assert "notice.content_html" in app
     assert "skku-original" in styles
+
+
+def test_frontend_adds_soft_motion_for_new_notices_and_screens():
+    app = Path("frontend/src/App.jsx").read_text(encoding="utf-8")
+    styles = Path("frontend/src/styles.css").read_text(encoding="utf-8")
+
+    assert "useRef" in app
+    assert "animatedNoticeIds" in app
+    assert "is-new" in app
+    assert "@keyframes fadeUp" in styles
+    assert "@keyframes newNoticeGlow" in styles
+    assert "prefers-reduced-motion" in styles
