@@ -12,8 +12,8 @@ const tabs = [
 const summaryLabels = ["핵심", "대상", "신청기간", "신청", "제출", "지원방법", "참석", "확인", "유의"];
 const feedFilters = [
   ["deadline", "마감 임박"],
-  ["interest", "관심학과+태그"],
-  ["source-interest", "관심학과"],
+  ["interest", "구독학과+관심태그"],
+  ["source-interest", "구독학과"],
   ["tag-interest", "관심태그"],
   ["latest", "최신"],
   ["unread", "읽지 않음"]
@@ -182,7 +182,7 @@ function App() {
   }
 
   const shellTitle = useMemo(() => {
-    const titles = { feed: "SKKU:SNS", search: "통합 검색", results: "검색 결과", saved: "저장 공지", subscription: "구독 관리", tags: "관심 태그", notifications: "알림 설정", notiflist: "알림 목록", mypage: "마이페이지", appsettings: "앱 설정", detail: "공지 상세", profile: "초기 프로필 설정" };
+    const titles = { feed: "SKKU:SNS", search: "통합 검색", results: "검색 결과", saved: "저장 공지", subscription: "구독학과", tags: "관심태그", notifications: "알림 설정", notiflist: "알림 목록", mypage: "마이페이지", appsettings: "앱 설정", detail: "공지 상세", profile: "초기 프로필 설정" };
     return titles[screen] || "SKKU:SNS";
   }, [screen]);
 
@@ -261,10 +261,10 @@ function Profile({ user, sources, tags, onSave }) {
   return (
     <div className="stack">
       <Info user={user} />
-      <Section title="추가 구독 단과대학/학과">
+      <Section title="구독학과 선택">
         <ChipGrid items={sources} selected={sourceIds} label={(item) => item.name} id={(item) => item.id} onToggle={(id) => toggle(id, sourceIds, setSourceIds)} />
       </Section>
-      <Section title="관심 태그 선택">
+      <Section title="관심태그 선택">
         <ChipGrid items={tags} selected={selectedTags} label={(item) => item} id={(item) => item} onToggle={(id) => toggle(id, selectedTags, setSelectedTags)} />
       </Section>
       <button className="primary sticky-action" onClick={() => onSave(sourceIds, selectedTags)}>완료 - SKKU:SNS 시작하기</button>
@@ -364,12 +364,12 @@ function Subscription({ user, sources, token, refresh, setMessage }) {
       setMessage("구독 설정이 저장되었습니다.");
     } catch (error) { setMessage(error.message); }
   }
-  return <div className="stack"><ChipGrid items={sources} selected={selected} label={(item) => `${item.name} · ${item.college}`} id={(item) => item.id} onToggle={(id) => setSelected(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])} /><button className="primary" onClick={save}>구독 저장</button></div>;
+  return <div className="stack"><ChipGrid items={sources} selected={selected} label={(item) => `${item.name} · ${item.college}`} id={(item) => item.id} onToggle={(id) => setSelected(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])} /><button className="primary" onClick={save}>구독학과 저장</button></div>;
 }
 
 function TagSettings({ user, tags, token, refresh }) {
   const [selected, setSelected] = useState(user.subscribed_tags);
-  return <div className="stack"><ChipGrid items={tags} selected={selected} label={(item) => item} id={(item) => item} onToggle={(id) => setSelected(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])} /><button className="primary" onClick={async () => { await request("/settings/tags", { method: "PUT", body: JSON.stringify({ tags: selected }) }, token); await refresh(); }}>관심 태그 저장</button></div>;
+  return <div className="stack"><ChipGrid items={tags} selected={selected} label={(item) => item} id={(item) => item} onToggle={(id) => setSelected(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])} /><button className="primary" onClick={async () => { await request("/settings/tags", { method: "PUT", body: JSON.stringify({ tags: selected }) }, token); await refresh(); }}>관심태그 저장</button></div>;
 }
 
 function NotificationSettings({ user, tags, token, refresh }) {
@@ -378,7 +378,7 @@ function NotificationSettings({ user, tags, token, refresh }) {
   const [dndStart, setDndStart] = useState(user.notification_settings.dnd_start);
   const [dndEnd, setDndEnd] = useState(user.notification_settings.dnd_end);
   const toggleTag = (tag) => setTagFilters(tagFilters.includes(tag) ? tagFilters.filter((item) => item !== tag) : [...tagFilters, tag]);
-  return <div className="stack"><Section title="푸시 알림"><label className="toggle-row"><span>신규 공지 알림</span><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /></label><p className="muted">선택한 태그 공지와 마감 리마인더를 알림 목록에 표시합니다.</p></Section><Section title="알림 태그"><ChipGrid items={tags} selected={tagFilters} label={(item) => item} id={(item) => item} onToggle={toggleTag} /></Section><Section title="방해 금지 시간"><div className="time-row"><input type="time" value={dndStart} onChange={(e) => setDndStart(e.target.value)} /><span>부터</span><input type="time" value={dndEnd} onChange={(e) => setDndEnd(e.target.value)} /><span>까지</span></div></Section><button className="primary" onClick={async () => { await request("/settings/notifications", { method: "PUT", body: JSON.stringify({ enabled, tag_filters: tagFilters, dnd_start: dndStart, dnd_end: dndEnd }) }, token); await refresh(); }}>알림 설정 저장</button></div>;
+  return <div className="stack"><Section title="푸시 알림"><label className="toggle-row"><span>신규 공지 알림</span><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /></label><p className="muted">선택한 관심태그 공지와 마감 리마인더를 알림 목록에 표시합니다.</p></Section><Section title="알림 관심태그"><ChipGrid items={tags} selected={tagFilters} label={(item) => item} id={(item) => item} onToggle={toggleTag} /></Section><Section title="방해 금지 시간"><div className="time-row"><input type="time" value={dndStart} onChange={(e) => setDndStart(e.target.value)} /><span>부터</span><input type="time" value={dndEnd} onChange={(e) => setDndEnd(e.target.value)} /><span>까지</span></div></Section><button className="primary" onClick={async () => { await request("/settings/notifications", { method: "PUT", body: JSON.stringify({ enabled, tag_filters: tagFilters, dnd_start: dndStart, dnd_end: dndEnd }) }, token); await refresh(); }}>알림 설정 저장</button></div>;
 }
 
 function NotificationList({ notifications, token, reload, openDetail }) {
@@ -387,7 +387,7 @@ function NotificationList({ notifications, token, reload, openDetail }) {
 }
 
 function MyPage({ user, setScreen }) {
-  return <div className="stack"><Info user={user} />{[["subscription", Tags, "구독 관리"], ["tags", SlidersHorizontal, "관심 태그"], ["notifications", Bell, "알림 설정"], ["appsettings", Settings, "앱 설정"]].map(([id, Icon, label]) => <button className="menu-row" key={id} onClick={() => setScreen(id)}><Icon size={18} />{label}</button>)}</div>;
+  return <div className="stack"><Info user={user} />{[["subscription", Tags, "구독학과"], ["tags", SlidersHorizontal, "관심태그"], ["notifications", Bell, "알림 설정"], ["appsettings", Settings, "앱 설정"]].map(([id, Icon, label]) => <button className="menu-row" key={id} onClick={() => setScreen(id)}><Icon size={18} />{label}</button>)}</div>;
 }
 
 function AppSettings({ user, token, refresh }) {
