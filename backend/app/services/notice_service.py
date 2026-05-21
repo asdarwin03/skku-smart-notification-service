@@ -21,7 +21,7 @@ def to_notice_view(notice: Notice, user: User) -> NoticeView:
 def list_feed(user: User, filter_name: str = "interest") -> list[NoticeView]:
     results = []
     for notice in repository.list_notices():
-        if notice.source_id not in user.subscribed_sources:
+        if filter_name == "interest" and notice.source_id not in user.subscribed_sources:
             continue
         if notice.is_expired and not user.app_settings.show_expired:
             continue

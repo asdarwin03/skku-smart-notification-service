@@ -84,6 +84,24 @@ def test_feed_hides_expired_by_default():
     assert all(not notice["is_expired"] for notice in response.json()["items"])
 
 
+def test_interest_feed_only_uses_subscribed_sources():
+    response = client.get("/api/notices", params={"filter": "interest"}, headers=auth_headers())
+
+    assert response.status_code == 200
+    source_ids = {notice["source_id"] for notice in response.json()["items"]}
+    assert source_ids <= {"src-sw", "src-global-business"}
+
+
+def test_latest_feed_includes_all_sources_not_only_subscriptions():
+    response = client.get("/api/notices", params={"filter": "latest"}, headers=auth_headers())
+
+    assert response.status_code == 200
+    source_ids = {notice["source_id"] for notice in response.json()["items"]}
+    assert "src-ee" in source_ids
+    assert "src-humanities" in source_ids
+    assert "src-natural" in source_ids
+
+
 def test_app_setting_can_show_expired_notices():
     headers = auth_headers()
     response = client.put("/api/settings/app", json={"show_expired": True}, headers=headers)
