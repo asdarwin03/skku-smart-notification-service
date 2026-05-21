@@ -42,7 +42,8 @@ function parseSummary(summary = "") {
 function App() {
   const [token, setToken] = useState("");
   const [user, setUser] = useState(null);
-  const [screen, setScreen] = useState("login");
+  const [screen, setScreenState] = useState("login");
+  const [isScreenFading, setIsScreenFading] = useState(false);
   const [previous, setPrevious] = useState("feed");
   const [sources, setSources] = useState([]);
   const [tags, setTags] = useState([]);
@@ -58,8 +59,22 @@ function App() {
   const [animatedNoticeIds, setAnimatedNoticeIds] = useState([]);
   const previousNoticeIds = useRef(new Set());
   const previousFeedFilter = useRef(feedFilter);
+  const screenTransitionTimer = useRef(null);
 
   const authed = Boolean(token);
+
+  function setScreen(nextScreen) {
+    if (nextScreen === screen) return;
+    if (screenTransitionTimer.current) {
+      window.clearTimeout(screenTransitionTimer.current);
+    }
+    setIsScreenFading(true);
+    screenTransitionTimer.current = window.setTimeout(() => {
+      setScreenState(nextScreen);
+      setIsScreenFading(false);
+      screenTransitionTimer.current = null;
+    }, 180);
+  }
 
   async function loadBase(nextToken = token) {
     const [sourceData, tagData, me] = await Promise.all([
@@ -133,6 +148,12 @@ function App() {
     const timer = window.setTimeout(() => setAnimatedNoticeIds([]), 1800);
     return () => window.clearTimeout(timer);
   }, [animatedNoticeIds]);
+
+  useEffect(() => {
+    return () => {
+      if (screenTransitionTimer.current) window.clearTimeout(screenTransitionTimer.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (screen !== "feed" || !token) return;
@@ -219,7 +240,7 @@ function App() {
           {screen !== "login" && (
             <>
               <StatusBar />
-              <div className="topbar-motion" key={`topbar-${screen}`}>
+              <div className={`topbar-motion ${isScreenFading ? "fade-out" : ""}`} key={`topbar-${screen}`}>
                 <TopBar title={shellTitle} screen={screen} unreadCount={notifications.filter((item) => !item.is_read).length} goBack={() => setScreen(previous)} goSearch={() => setScreen("search")} goNotifications={() => setScreen("notiflist")} />
               </div>
             </>
@@ -227,7 +248,7 @@ function App() {
           {message && <button className="toast" onClick={() => setMessage("")}>{message}</button>}
           <div className="content">
             <div className="content-stage">
-              <div className="screen-motion" key={screen}>
+              <div className={`screen-motion ${isScreenFading ? "fade-out" : ""}`} key={screen}>
             {screen === "login" && <Login onLogin={login} />}
             {screen === "profile" && <Profile user={user} sources={sources} tags={tags} onSave={saveProfile} />}
             {screen === "feed" && <Feed notices={notices} filter={feedFilter} setFilter={setFeedFilter} openDetail={openDetail} toggleBookmark={toggleBookmark} crawlStatus={crawlStatus} refreshStatus={refreshHome} animatedNoticeIds={animatedNoticeIds} />}

@@ -63,8 +63,11 @@ label,
 }
 .status-bar, .topbar, .bottomnav, .topbar-motion { background: #fff; flex-shrink: 0; }
 .topbar-motion {
-  animation: topbarEnter .34s cubic-bezier(.16,1,.3,1) both;
-  will-change: opacity, transform;
+  animation: screenFadeIn .22s ease-out both;
+  will-change: opacity;
+}
+.topbar-motion.fade-out {
+  animation: screenFadeOut .18s ease-in both;
 }
 .status-bar {
   display: flex;
@@ -126,8 +129,11 @@ label,
 }
 .screen-motion {
   min-height: 100%;
-  animation: screenEnter .52s cubic-bezier(.16,1,.3,1) both;
-  will-change: opacity, transform, filter;
+  animation: screenFadeIn .24s ease-out both;
+  will-change: opacity;
+}
+.screen-motion.fade-out {
+  animation: screenFadeOut .18s ease-in both;
 }
 .screen-motion > .stack {
   animation: fadeUp .36s cubic-bezier(.16,1,.3,1) both;
@@ -549,27 +555,13 @@ label,
 }
 .bottomnav button.active { color: #0f6e56; transform: translateY(-1px); }
 a { color: #0f6e56; font-weight: 800; }
-@keyframes topbarEnter {
-  from {
-    opacity: .35;
-    transform: translateY(-7px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+@keyframes screenFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
-@keyframes screenEnter {
-  from {
-    opacity: 0;
-    filter: blur(5px);
-    transform: translateY(24px) scale(.985);
-  }
-  to {
-    opacity: 1;
-    filter: blur(0);
-    transform: translateY(0) scale(1);
-  }
+@keyframes screenFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(14px); }
