@@ -94,6 +94,30 @@ def test_parse_notice_detail_preserves_safe_original_content_html():
     assert "style=" not in notice.content_html
 
 
+def test_parse_notice_detail_wraps_loose_faq_text_lines():
+    notice = parse_notice_detail(
+        """
+        <html><body>
+          <h4>[학사] 연구학점제 FAQ 안내</h4>
+          <span>2026-05-20</span>
+          <div class="board-view-content-wrap">
+            <p>○ FAQ</p>
+            1-1.) 학점인정신청서를 내야 되는지 모르겠어요.\r\n
+            ※지도교수 소속대학과 학점인정 받고자 하는 대학이 같은 경우 제출할 필요 없음\r\n\r\n
+            2) 혼자 참여할 수 있나요?\r\n
+            4인 이하의 팀 연구를 진행하는 것을 원칙으로 합니다.
+          </div>
+        </body></html>
+        """,
+        source_id="src-ee",
+        source_url="https://eee.skku.edu/eee/notice.do?articleNo=faq&mode=view",
+    )
+
+    assert "<p>1-1.) 학점인정신청서를 내야 되는지 모르겠어요.</p>" in notice.content_html
+    assert "<p>※지도교수 소속대학과 학점인정 받고자 하는 대학이 같은 경우 제출할 필요 없음</p>" in notice.content_html
+    assert "<p>2) 혼자 참여할 수 있나요?</p>" in notice.content_html
+
+
 def test_parse_notice_detail_extracts_deadline_from_title_date():
     notice = parse_notice_detail(
         DETAIL_HTML.replace("[학사] AI 세미나 신청 안내", "[채용/모집] KOICA 프로젝트 봉사단 모집 ~ 5.26.(화) 16:00 마감"),

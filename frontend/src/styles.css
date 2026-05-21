@@ -309,6 +309,7 @@ label,
   color: #33322f;
   font-size: 12px;
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 .skku-original p,
 .skku-original ul,

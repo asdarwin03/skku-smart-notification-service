@@ -6,7 +6,7 @@ from datetime import date, datetime
 from urllib.parse import parse_qs, urljoin, urlparse
 
 import httpx
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, NavigableString
 
 from ..models import CrawledNotice, Source
 
@@ -51,6 +51,8 @@ ALLOWED_TAGS = {
     "ul",
 }
 ALLOWED_ATTRS = {"class", "href", "src", "alt", "title", "target", "rel", "colspan", "rowspan"}
+TEXT_CONTAINER_TAGS = {"div", "blockquote"}
+TEXT_STRUCTURED_TAGS = {"a", "b", "caption", "em", "h1", "h2", "h3", "h4", "h5", "h6", "i", "li", "p", "span", "strong", "td", "th", "u"}
 
 
 def _clean(text: str) -> str:
@@ -201,7 +203,33 @@ def _sanitize_content_html(node, base_url: str) -> str:
         if tag.name == "a":
             tag.attrs["target"] = "_blank"
             tag.attrs["rel"] = "noopener noreferrer"
+    _wrap_loose_text_lines(fragment)
     return str(fragment)
+
+
+def _wrap_loose_text_lines(fragment: BeautifulSoup) -> None:
+    for text_node in list(fragment.find_all(string=True)):
+        if not isinstance(text_node, NavigableString):
+            continue
+        parent = text_node.parent
+        if not parent or parent.name in TEXT_STRUCTURED_TAGS:
+            continue
+        if parent.name not in TEXT_CONTAINER_TAGS and parent.name is not None:
+            continue
+        raw = str(text_node)
+        if not raw.strip():
+            text_node.extract()
+            continue
+        lines = [_clean(line) for line in raw.replace("\r", "\n").split("\n")]
+        lines = [line for line in lines if line]
+        if not lines:
+            text_node.extract()
+            continue
+        for line in lines:
+            paragraph = fragment.new_tag("p")
+            paragraph.string = line
+            text_node.insert_before(paragraph)
+        text_node.extract()
 
 
 def parse_notice_detail(html: str, source_id: str, source_url: str) -> CrawledNotice:
