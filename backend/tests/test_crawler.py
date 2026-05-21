@@ -117,6 +117,19 @@ def test_parse_notice_detail_extracts_deadline_from_content_range():
     assert notice.deadline == date(2026, 6, 8)
 
 
+def test_parse_notice_detail_does_not_infer_deadline_from_project_period():
+    notice = parse_notice_detail(
+        DETAIL_HTML.replace(
+            "성균관대학교 소프트웨어융합대학에서 AI 세미나를 개최합니다.",
+            "프로젝트 운영 기간: 2023-10-01부터 2023-10-15까지 자세한 내용은 소프트웨어학과 공지사항을 확인하세요.",
+        ).replace("<table><tbody><tr><th>신청 마감</th><td>2026. 5. 30.</td></tr></tbody></table>", ""),
+        source_id="src-sw",
+        source_url="https://skb.skku.edu/cse/notice.do?articleNo=1001&mode=view",
+    )
+
+    assert notice.deadline is None
+
+
 def test_parse_notice_detail_extracts_current_skku_view_content():
     notice = parse_notice_detail(
         SKKU_INTEGRATION_DETAIL_HTML,

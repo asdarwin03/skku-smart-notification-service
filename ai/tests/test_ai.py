@@ -45,6 +45,18 @@ def test_summarize_notice_structures_topic_period_and_action_for_students():
     ]
 
 
+def test_summarize_notice_does_not_invent_application_period_from_project_dates():
+    summary = summarize_notice(
+        "[채용/모집] 2026 신용보증기금 X ICT콤플렉스 채용 연계형 기업 실무 프로젝트 참여자 모집",
+        "소프트웨어학과 학생 대상 기업 실무 프로젝트입니다. 프로젝트 운영 기간: 2023-10-01부터 2023-10-15까지 자세한 내용은 소프트웨어학과 공지사항을 확인하세요.",
+    )
+
+    assert "신청기간:" not in summary
+    assert "2023-10-01" not in summary
+    assert "2023-10-15" not in summary
+    assert "확인: [공지 내용 확인" in summary
+
+
 def test_summarize_notice_extracts_caution_into_dedicated_field():
     summary = summarize_notice(
         "[채용/모집] 2026 SBS 미디어그룹 신입사원 공개채용",

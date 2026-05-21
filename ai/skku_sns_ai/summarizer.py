@@ -17,6 +17,7 @@ DATE_UNTIL_RE = re.compile(r"(?P<date>\d{1,2}월\s*\d{1,2}일|\d{1,2}[./-]\d{1,2
 TARGET_RE = re.compile(r"(?:대상|지원\s*대상)\s*[:：]\s*(?P<target>.*?)(?=\s*(?:신청\s*기간|모집\s*기간|기간|제출|신청|$))")
 ACTION_RE = re.compile(r"(?P<action>[^.。!?]*?(?:제출|신청|지원|등록|확인|참석|접수)[^。.!?]*?)(?:[.。!?]|$)")
 CAUTION_RE = re.compile(r"(?:유의|주의|참고|비고)\s*[:：]\s*(?P<caution>.*)$")
+APPLICATION_PERIOD_WORDS = ["신청기간", "신청 기간", "모집기간", "모집 기간", "접수기간", "접수 기간", "지원기간", "지원 기간", "제출기간", "제출 기간"]
 SUMMARY_LABELS = "핵심|대상|신청기간|신청|제출|지원방법|참석|확인|유의"
 SUMMARY_PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "notice_summary.md"
 
@@ -55,6 +56,25 @@ def _compact_range(match: re.Match[str]) -> str:
     return f"{start}~{end}{time}"
 
 
+def _has_application_period_context(text: str, position: int) -> bool:
+    window = text[max(0, position - 45) : min(len(text), position + 30)]
+    return any(word in window for word in APPLICATION_PERIOD_WORDS)
+
+
+def _extract_application_period(content: str) -> str | None:
+    for match in DATE_RANGE_RE.finditer(content):
+        if _has_application_period_context(content, match.start()):
+            return _compact_range(match)
+    return None
+
+
+def _extract_application_deadline(content: str) -> str | None:
+    for match in DATE_UNTIL_RE.finditer(content):
+        if _has_application_period_context(content, match.start()) or re.search(r"(신청|지원|접수|제출|마감)", content[max(0, match.start() - 35) : match.end() + 15]):
+            return match.group("date").replace(" ", "")
+    return None
+
+
 def _action_verb(title: str, content: str) -> str:
     text = title + " " + content
     if any(word in text for word in ["채용", "지원"]):
@@ -68,6 +88,8 @@ def _action_verb(title: str, content: str) -> str:
 
 def _action_label(title: str, content: str, action: str, period: str | None = None) -> str:
     text = f"{title} {content} {action}"
+    if action == "공지 내용 확인":
+        return "확인"
     if "제출" in text or "서류" in text:
         return "제출"
     if any(word in text for word in ["채용", "지원서", "지원"]):
@@ -117,7 +139,11 @@ def _extract_action(title: str, content: str, period: str | None) -> str:
         action = re.sub(r"^(?:대상|신청\s*기간|모집\s*기간)\s*[:：]\s*", "", action).strip()
         action = re.sub(r"^(?:모집|채용)\s+", "", action).strip()
         if action and "기간" not in action:
+            if "확인" in action and not any(word in action for word in ["신청", "지원", "접수", "제출", "등록"]):
+                return "공지 내용 확인"
             return action.replace("하세요", "").strip()
+    if "확인" in content:
+        return "공지 내용 확인"
     verb = _action_verb(title, content)
     return f"기간 내 {verb}" if period else f"공지 내용 확인 후 {verb}"
 
@@ -152,14 +178,12 @@ def _fallback_summary(title: str, content: str) -> str:
     topic = _topic_from_title(title)
     clean_content = _clean(content)
 
-    range_match = DATE_RANGE_RE.search(clean_content)
-    if range_match:
-        period = _compact_range(range_match)
+    period = _extract_application_period(clean_content)
+    if period:
         return "\n".join(_structured_lines(topic, clean_content, period=period))
 
-    until_match = DATE_UNTIL_RE.search(clean_content)
-    if until_match:
-        deadline = until_match.group("date").replace(" ", "")
+    deadline = _extract_application_deadline(clean_content)
+    if deadline:
         return "\n".join(_structured_lines(topic, clean_content, deadline=deadline))
 
     if _explicit_application_info(clean_content):
@@ -167,7 +191,7 @@ def _fallback_summary(title: str, content: str) -> str:
 
     first_sentence = re.split(r"(?<=[.!?。])\s+", clean_content)[0].strip()
     if first_sentence:
-        action = f"공지 내용 확인 후 {_action_verb(title, content)}"
+        action = _extract_action(topic, clean_content, None)
         label = _action_label(title, clean_content, action)
         return f"핵심: [{topic}]\n대상: [해당 공지 확인]\n{label}: [{action}]\n유의: [{first_sentence[:100]}]"
     return f"핵심: [{topic[:100]}]\n대상: [해당 공지 확인]\n확인: [공지 내용 확인]\n유의: [해당 없음]"

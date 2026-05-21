@@ -21,6 +21,8 @@ Rules:
 - Keep each bracket value concise.
 - Do not repeat the title verbatim unless it is already the clearest 핵심.
 - Use exactly one action label between 대상 and 유의. Prefer 신청기간 for application/recruitment periods, 신청 for form/link application, 제출 for required document submission, 지원방법 for hiring/recruiting application methods, 참석 for events, and 확인 when there is no concrete action.
+- Use 신청기간 only when the notice explicitly says the date range is an application, recruitment, reception, support, or submission period. Do not treat project dates, event dates, operation periods, education periods, or activity periods as 신청기간.
+- Mention a deadline only when the notice explicitly marks it as a deadline or as an application/recruitment/reception/support/submission period. If the date meaning is unclear, omit the date and use 확인.
 - Do not use the label 할일.
 - Do not add labels other than 핵심, 대상, 신청기간, 신청, 제출, 지원방법, 참석, 확인, 유의.
 - Do not use markdown bullets, numbering, tables, or extra commentary.

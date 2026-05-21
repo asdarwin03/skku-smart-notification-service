@@ -105,7 +105,7 @@ def _extract_deadline(title: str, content: str, posted_at: date) -> date | None:
 
     text = _clean(f"{title} {content}")
     candidates: list[tuple[int, date]] = []
-    deadline_words = ["마감", "까지", "모집기간", "신청기간", "신청 기간", "접수기간", "접수 기간", "제출기간", "제출 기간", "~"]
+    deadline_words = ["마감", "신청 마감", "지원 마감", "접수 마감", "제출 마감", "모집기간", "모집 기간", "신청기간", "신청 기간", "접수기간", "접수 기간", "지원기간", "지원 기간", "제출기간", "제출 기간"]
 
     for match in FULL_DATE_RE.finditer(text):
         parsed = _safe_date(int(match.group("year")), int(match.group("month")), int(match.group("day")))
@@ -126,13 +126,18 @@ def _extract_deadline(title: str, content: str, posted_at: date) -> date | None:
         if any(word in window for word in deadline_words):
             relevant.append((position, parsed))
 
-    pool = relevant or candidates
-    return max(pool, key=lambda item: item[0])[1]
+    if not relevant:
+        return None
+    return max(relevant, key=lambda item: item[0])[1]
 
 
 def _date_after_range_marker(text: str, posted_at: date) -> date | None:
-    marker_match = re.search(r"~|-|부터", text)
+    marker_match = re.search(r"~|\s-\s|부터", text)
     if not marker_match:
+        return None
+    context = text[max(0, marker_match.start() - 45) : min(len(text), marker_match.end() + 45)]
+    deadline_words = ["마감", "모집기간", "모집 기간", "신청기간", "신청 기간", "접수기간", "접수 기간", "지원기간", "지원 기간", "제출기간", "제출 기간"]
+    if not any(word in context for word in deadline_words):
         return None
     after_marker = text[marker_match.end() : marker_match.end() + 40]
     full_match = FULL_DATE_RE.search(after_marker)
