@@ -18,10 +18,28 @@ def to_notice_view(notice: Notice, user: User) -> NoticeView:
     )
 
 
+def _matches_source_interest(notice: Notice, user: User) -> bool:
+    return notice.source_id in user.subscribed_sources
+
+
+def _matches_tag_interest(notice: Notice, user: User) -> bool:
+    return bool(set(notice.tags) & set(user.subscribed_tags))
+
+
+def _matches_feed_filter(notice: Notice, user: User, filter_name: str) -> bool:
+    if filter_name == "interest":
+        return _matches_source_interest(notice, user) or _matches_tag_interest(notice, user)
+    if filter_name == "source-interest":
+        return _matches_source_interest(notice, user)
+    if filter_name == "tag-interest":
+        return _matches_tag_interest(notice, user)
+    return True
+
+
 def list_feed(user: User, filter_name: str = "interest") -> list[NoticeView]:
     results = []
     for notice in repository.list_notices():
-        if filter_name == "interest" and notice.source_id not in user.subscribed_sources:
+        if not _matches_feed_filter(notice, user, filter_name):
             continue
         if notice.is_expired and not user.app_settings.show_expired:
             continue

@@ -10,6 +10,14 @@ const tabs = [
   ["mypage", User, "마이"]
 ];
 const summaryLabels = ["핵심", "대상", "신청기간", "신청", "제출", "지원방법", "참석", "확인", "유의"];
+const feedFilters = [
+  ["interest", "관심학과+태그"],
+  ["source-interest", "관심학과"],
+  ["tag-interest", "관심태그"],
+  ["deadline", "마감 임박"],
+  ["latest", "최신"],
+  ["unread", "읽지 않음"]
+];
 
 function fmt(value) {
   return value ? value.replaceAll("-", ".") : "마감 없음";
@@ -164,7 +172,7 @@ function App() {
   }
 
   const shellTitle = useMemo(() => {
-    const titles = { feed: "SKKU:SNS", search: "통합 검색", results: "검색 결과", saved: "저장 공지", subscription: "구독 관리", tags: "태그 관리", notifications: "알림 설정", notiflist: "알림 목록", mypage: "마이페이지", appsettings: "앱 설정", detail: "공지 상세", profile: "초기 프로필 설정" };
+    const titles = { feed: "SKKU:SNS", search: "통합 검색", results: "검색 결과", saved: "저장 공지", subscription: "구독 관리", tags: "관심 태그", notifications: "알림 설정", notiflist: "알림 목록", mypage: "마이페이지", appsettings: "앱 설정", detail: "공지 상세", profile: "초기 프로필 설정" };
     return titles[screen] || "SKKU:SNS";
   }, [screen]);
 
@@ -273,7 +281,7 @@ function Feed({ notices, filter, setFilter, openDetail, toggleBookmark, crawlSta
     <div className="stack">
       <NoticeUpdateStatus status={crawlStatus} refreshStatus={refreshStatus} />
       <div className="hero-band"><b>마감 임박 공지</b><span>D-3 이내 공지를 놓치지 마세요.</span></div>
-      <div className="filter-row">{[["interest", "내 관심"], ["deadline", "마감 임박"], ["latest", "최신"], ["unread", "읽지 않음"]].map(([id, label]) => <button key={id} className={`chip ${filter === id ? "sel" : ""}`} onClick={() => setFilter(id)}>{label}</button>)}</div>
+      <div className="filter-row">{feedFilters.map(([id, label]) => <button key={id} className={`chip ${filter === id ? "sel" : ""}`} onClick={() => setFilter(id)}>{label}</button>)}</div>
       <NoticeList notices={notices} openDetail={openDetail} toggleBookmark={toggleBookmark} empty="현재 조건에 해당하는 공지사항이 없습니다." />
     </div>
   );
@@ -352,7 +360,7 @@ function Subscription({ user, sources, token, refresh, setMessage }) {
 
 function TagSettings({ user, tags, token, refresh }) {
   const [selected, setSelected] = useState(user.subscribed_tags);
-  return <div className="stack"><ChipGrid items={tags} selected={selected} label={(item) => item} id={(item) => item} onToggle={(id) => setSelected(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])} /><button className="primary" onClick={async () => { await request("/settings/tags", { method: "PUT", body: JSON.stringify({ tags: selected }) }, token); await refresh(); }}>태그 저장</button></div>;
+  return <div className="stack"><ChipGrid items={tags} selected={selected} label={(item) => item} id={(item) => item} onToggle={(id) => setSelected(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])} /><button className="primary" onClick={async () => { await request("/settings/tags", { method: "PUT", body: JSON.stringify({ tags: selected }) }, token); await refresh(); }}>관심 태그 저장</button></div>;
 }
 
 function NotificationSettings({ user, token, refresh }) {
@@ -365,7 +373,7 @@ function NotificationList({ notifications, token, reload }) {
 }
 
 function MyPage({ user, setScreen }) {
-  return <div className="stack"><Info user={user} />{[["subscription", Tags, "구독 관리"], ["tags", SlidersHorizontal, "태그 관리"], ["notifications", Bell, "알림 설정"], ["appsettings", Settings, "앱 설정"]].map(([id, Icon, label]) => <button className="menu-row" key={id} onClick={() => setScreen(id)}><Icon size={18} />{label}</button>)}</div>;
+  return <div className="stack"><Info user={user} />{[["subscription", Tags, "구독 관리"], ["tags", SlidersHorizontal, "관심 태그"], ["notifications", Bell, "알림 설정"], ["appsettings", Settings, "앱 설정"]].map(([id, Icon, label]) => <button className="menu-row" key={id} onClick={() => setScreen(id)}><Icon size={18} />{label}</button>)}</div>;
 }
 
 function AppSettings({ user, token, refresh }) {

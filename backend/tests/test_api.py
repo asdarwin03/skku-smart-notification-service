@@ -50,6 +50,15 @@ def setup_function():
                 deadline="2026-05-24",
             ),
             CrawledNotice(
+                id="crawl-humanities-ai",
+                source_id="src-humanities",
+                title="인문사회 AI 데이터 분석 특강 안내",
+                content="AI 기반 텍스트 분석 세미나를 진행합니다.",
+                source_url="https://liberalarts.skku.edu/liberal/community/total_notice.do?mode=view&itemId=159400",
+                posted_at="2026-05-19",
+                deadline="2026-06-01",
+            ),
+            CrawledNotice(
                 id="crawl-natural-scholarship",
                 source_id="src-natural",
                 title="이공계 장학금 신청 공지",
@@ -152,12 +161,34 @@ def test_feed_hides_expired_by_default():
     assert all(not notice["is_expired"] for notice in response.json()["items"])
 
 
-def test_interest_feed_only_uses_subscribed_sources():
+def test_interest_feed_uses_subscribed_sources_or_tags():
     response = client.get("/api/notices", params={"filter": "interest"}, headers=auth_headers())
+
+    assert response.status_code == 200
+    notice_ids = {notice["id"] for notice in response.json()["items"]}
+    assert "crawl-sw-ai" in notice_ids
+    assert "crawl-gba-intern" in notice_ids
+    assert "crawl-humanities-ai" in notice_ids
+    assert "crawl-humanities-exchange" not in notice_ids
+
+
+def test_source_interest_feed_only_uses_subscribed_sources():
+    response = client.get("/api/notices", params={"filter": "source-interest"}, headers=auth_headers())
 
     assert response.status_code == 200
     source_ids = {notice["source_id"] for notice in response.json()["items"]}
     assert source_ids <= {"src-sw", "src-global-business"}
+    notice_ids = {notice["id"] for notice in response.json()["items"]}
+    assert "crawl-humanities-ai" not in notice_ids
+
+
+def test_tag_interest_feed_only_uses_subscribed_tags():
+    response = client.get("/api/notices", params={"filter": "tag-interest"}, headers=auth_headers())
+
+    assert response.status_code == 200
+    notice_ids = {notice["id"] for notice in response.json()["items"]}
+    assert "crawl-humanities-ai" in notice_ids
+    assert "crawl-humanities-exchange" not in notice_ids
 
 
 def test_latest_feed_includes_all_sources_not_only_subscriptions():
