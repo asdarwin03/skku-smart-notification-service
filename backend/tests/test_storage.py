@@ -141,30 +141,72 @@ def test_initialize_state_loads_persisted_notices(tmp_path, monkeypatch):
     assert get_notice("persisted-notice").ai_summary == "핵심: 저장된 공지\n내용: 서버 재시작 후에도 남아야 합니다."
 
 
+def test_initialize_state_without_persisted_notices_starts_empty(tmp_path, monkeypatch):
+    monkeypatch.setenv("SKKU_SNS_STORAGE_DIR", str(tmp_path))
+
+    initialize_state(load_storage=True)
+
+    assert list_notices() == []
+
+
 def test_repository_persists_user_and_bookmark_mutations(tmp_path, monkeypatch):
     monkeypatch.setenv("SKKU_SNS_STORAGE_DIR", str(tmp_path))
     reset_state()
+    incoming = parse_notice_detail(
+        """
+        <html><body>
+          <h4>[학사] AI 세미나 신청 안내</h4>
+          <span>2026-05-21</span>
+          <div class="board-view-content">AI 세미나 참석 신청을 제출하세요.</div>
+        </body></html>
+        """,
+        source_id="src-sw",
+        source_url="https://skb.skku.edu/cse/notice.do?mode=view&articleNo=218019",
+    )
+    upsert_crawled_notices([incoming])
     user = get_user()
     user.subscribed_tags = ["AI", "세미나"]
 
     update_user(user)
-    toggle_bookmark(user.id, "noti-ai-seminar")
+    toggle_bookmark(user.id, incoming.id)
 
     initialize_state(load_storage=True)
 
     assert get_user().subscribed_tags == ["AI", "세미나"]
-    assert "noti-ai-seminar" in [bookmark.notice_id for bookmark in list_bookmarks(user.id)]
+    assert incoming.id in [bookmark.notice_id for bookmark in list_bookmarks(user.id)]
 
 
 def test_repository_persists_notifications_and_read_state(tmp_path, monkeypatch):
     monkeypatch.setenv("SKKU_SNS_STORAGE_DIR", str(tmp_path))
     reset_state()
     from app import repository
+    notice = Notice(
+        id="crawl-ai-seminar",
+        source_id="src-sw",
+        title="AI 세미나 신청 안내",
+        content="AI 세미나 참석 신청을 제출하세요.",
+        source_url="https://skb.skku.edu/cse/notice.do?mode=view&articleNo=218019",
+        posted_at=date(2026, 5, 21),
+        ai_summary="핵심: AI 세미나 신청 안내",
+        tags=["AI"],
+        dedup_hash="src-sw:https://skb.skku.edu/cse/notice.do?mode=view&articleNo=218019",
+        created_at=datetime(2026, 5, 21, 9, 0, 0),
+    )
+    notification = Notification(
+        id="notif-ai",
+        user_id=get_user().id,
+        notice_id=notice.id,
+        type="new_notice",
+        sent_at=datetime(2026, 5, 21, 9, 1, 0),
+    )
+    save_notices([notice])
+    save_notifications([notification])
+    initialize_state(load_storage=True)
 
-    repository.mark_read("noti-ai-seminar")
+    repository.mark_read(notice.id)
     repository.mark_notification_read("notif-ai")
 
     initialize_state(load_storage=True)
 
-    assert repository.is_read("noti-ai-seminar") is True
+    assert repository.is_read(notice.id) is True
     assert next(item for item in list_notifications("user-local") if item.id == "notif-ai").is_read is True

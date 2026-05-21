@@ -51,7 +51,7 @@ def test_rebuild_crawl_endpoint_clears_then_recrawls(monkeypatch):
     assert response.json()["cleared"] == 8
 
 
-def test_rebuild_notice_cache_replaces_seed_notices_with_crawled_items():
+def test_rebuild_notice_cache_clears_current_notice_cache():
     reset_state()
     before = len(list_notices())
 

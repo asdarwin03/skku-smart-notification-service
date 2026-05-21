@@ -1,7 +1,10 @@
 from fastapi.testclient import TestClient
+from datetime import datetime
 
+from app import repository
 from app.main import app
-from app.repository import reset_state
+from app.models import CrawledNotice, Notification
+from app.repository import reset_state, upsert_crawled_notices
 
 
 client = TestClient(app)
@@ -9,6 +12,71 @@ client = TestClient(app)
 
 def setup_function():
     reset_state()
+    upsert_crawled_notices(
+        [
+            CrawledNotice(
+                id="crawl-sw-ai",
+                source_id="src-sw",
+                title="2026 AI 세미나 참가 신청 안내",
+                content="성균관대학교 소프트웨어융합대학에서 AI 연구 세미나를 개최합니다. 참가 신청은 5월 30일까지 가능합니다.",
+                source_url="https://skb.skku.edu/cse/notice.do?mode=view&articleNo=218019",
+                posted_at="2026-05-18",
+                deadline="2026-05-30",
+            ),
+            CrawledNotice(
+                id="crawl-gba-intern",
+                source_id="src-global-business",
+                title="글로벌 인턴십 및 취업 설명회",
+                content="해외 기업 인턴십, 채용 상담, 취업 특강을 진행합니다.",
+                source_url="https://skb.skku.edu/gba/notice.do?mode=view&articleNo=217359",
+                posted_at="2026-05-14",
+                deadline="2026-05-27",
+            ),
+            CrawledNotice(
+                id="crawl-ee-capstone",
+                source_id="src-ee",
+                title="글로벌캡스톤디자인 교과목 안내",
+                content="전자전기공학부 글로벌캡스톤디자인 수강 신청 안내입니다.",
+                source_url="https://eee.skku.edu/eee/notice.do?mode=view&articleNo=217570",
+                posted_at="2026-05-17",
+            ),
+            CrawledNotice(
+                id="crawl-humanities-exchange",
+                source_id="src-humanities",
+                title="2026 가을학기 교환학생 파견 모집",
+                content="해외 파견 교환학생 모집을 시작합니다. 지원 자격과 서류 제출 일정을 확인하세요.",
+                source_url="https://liberalarts.skku.edu/liberal/community/total_notice.do?mode=view&itemId=159385",
+                posted_at="2026-05-13",
+                deadline="2026-05-24",
+            ),
+            CrawledNotice(
+                id="crawl-natural-scholarship",
+                source_id="src-natural",
+                title="이공계 장학금 신청 공지",
+                content="2026학년도 이공계 장학금 신청을 접수합니다. 등록금 지원 대상자는 서류를 제출해주세요.",
+                source_url="https://cscience.skku.edu/cscience/community/total_notice.do?mode=view&itemId=159391",
+                posted_at="2026-05-15",
+                deadline="2026-05-22",
+            ),
+            CrawledNotice(
+                id="crawl-sw-research",
+                source_id="src-sw",
+                title="학부 연구생 학술 포스터 모집",
+                content="연구실 학부 연구생과 학술 포스터 발표자를 모집합니다.",
+                source_url="https://skb.skku.edu/cse/notice.do?mode=view&articleNo=217717",
+                posted_at="2026-05-09",
+            ),
+            CrawledNotice(
+                id="crawl-sw-expired",
+                source_id="src-sw",
+                title="졸업 심사 서류 제출 마감 안내",
+                content="학사 졸업 심사 서류 제출이 마감되었습니다.",
+                source_url="https://skb.skku.edu/cse/notice.do?mode=view&articleNo=216900",
+                posted_at="2026-04-28",
+                deadline="2026-05-10",
+            ),
+        ]
+    )
 
 
 def auth_headers():
@@ -145,6 +213,15 @@ def test_deadline_alert_requires_deadline():
 
 def test_notification_can_be_marked_read():
     headers = auth_headers()
+    notice = client.get("/api/notices", headers=headers).json()["items"][0]
+    repository.notifications["notif-ai"] = Notification(
+        id="notif-ai",
+        user_id=repository.get_user().id,
+        notice_id=notice["id"],
+        type="new_notice",
+        sent_at=datetime(2026, 5, 21, 9, 0, 0),
+        is_read=False,
+    )
     notification = client.get("/api/notifications", headers=headers).json()["items"][0]
     response = client.post(f"/api/notifications/{notification['id']}/read", headers=headers)
     assert response.status_code == 200

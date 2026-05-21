@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from skku_sns_ai import are_similar_notices, classify_tags, summarize_notice
 
 from .models import Bookmark, CrawledNotice, Notification, Notice, Source, User
-from .seed_data import seed_bookmarks, seed_notifications, seed_notices, seed_sources, seed_user
+from .seed_data import seed_sources, seed_user
 from .storage import (
     load_bookmarks,
     load_notifications,
@@ -36,11 +36,11 @@ def initialize_state(load_storage: bool = True) -> None:
         user = seed_user()
     sources = {source.id: source for source in seed_sources()}
     persisted_notices = load_notices() if load_storage else []
-    notices = {notice.id: notice for notice in (persisted_notices or seed_notices())}
+    notices = {notice.id: notice for notice in persisted_notices}
     persisted_bookmarks = load_bookmarks() if load_storage else []
     persisted_notifications = load_notifications() if load_storage else []
-    bookmarks = {bookmark.id: bookmark for bookmark in (persisted_bookmarks if load_storage else seed_bookmarks())}
-    notifications = {notification.id: notification for notification in (persisted_notifications if load_storage else seed_notifications())}
+    bookmarks = {bookmark.id: bookmark for bookmark in persisted_bookmarks}
+    notifications = {notification.id: notification for notification in persisted_notifications}
     read_notices = load_read_notices() if load_storage else set()
 
 

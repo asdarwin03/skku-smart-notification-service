@@ -108,6 +108,12 @@ def test_crawler_service_fetches_list_and_detail_pages():
 
 def test_upsert_crawled_notices_deduplicates_similar_content():
     reset_state()
+    original = parse_notice_detail(
+        DETAIL_HTML,
+        source_id="src-sw",
+        source_url="https://skb.skku.edu/cse/notice.do?articleNo=1001&mode=view",
+    )
+    upsert_crawled_notices([original])
     before = len(list_notices())
     incoming = parse_notice_detail(
         DETAIL_HTML.replace("[학사] AI 세미나 신청 안내", "2026 AI 세미나 참가 신청 안내"),
