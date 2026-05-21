@@ -24,6 +24,42 @@ def test_crawl_status_returns_scheduler_snapshot():
     assert "enabled" in response.json()
     assert "interval_seconds" in response.json()
     assert "last_run_at" in response.json()
+    assert "startup_refresh" in response.json()
+    assert "thread_alive" in response.json()
+
+
+def test_scheduler_runs_startup_refresh_in_background(monkeypatch):
+    calls = []
+
+    def fake_run_crawl_once():
+        calls.append("run")
+        return {"sources": 0, "fetched": 0, "added": 0, "updated": 0, "duplicates": 0, "errors": 0}
+
+    class InlineThread:
+        def __init__(self, target, name, daemon):
+            self.target = target
+            self.name = name
+            self.daemon = daemon
+            self.started = False
+
+        def start(self):
+            self.started = True
+            self.target()
+
+        def is_alive(self):
+            return self.started
+
+    monkeypatch.setattr(crawl_runner, "run_crawl_once", fake_run_crawl_once)
+    monkeypatch.setattr(crawl_runner.threading, "Thread", InlineThread)
+    monkeypatch.setattr(crawl_runner.time, "sleep", lambda _seconds: crawl_runner._state.update({"enabled": False}))
+    monkeypatch.setitem(crawl_runner._state, "enabled", True)
+    monkeypatch.setitem(crawl_runner._state, "startup_refresh", True)
+    crawl_runner._thread = None
+
+    crawl_runner.start_scheduler()
+
+    assert calls == ["run"]
+    assert crawl_runner.get_crawl_status()["last_result"]["sources"] == 0
 
 
 def test_manual_crawl_endpoint_returns_summary(monkeypatch):

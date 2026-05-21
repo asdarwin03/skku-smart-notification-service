@@ -39,6 +39,7 @@ LOCAL_AUTH_TOKEN=local-dev-token
 BACKEND_PORT=8001
 SKKU_SNS_STORAGE_DIR=backend/storage
 CRAWLER_ENABLED=true
+CRAWLER_STARTUP_REFRESH=true
 CRAWLER_INTERVAL_SECONDS=3600
 CRAWLER_MAX_ITEMS_PER_SOURCE=10
 ```
@@ -75,7 +76,7 @@ GET /api/system/status
 
 ## Crawler
 
-피드/검색 요청 때마다 크롤링하지 않습니다. 백엔드는 현재 저장된 JSON 상태를 제공하고, 스케줄러가 지정된 간격마다 SKKU 공지 게시판을 크롤링해 추가/변경 공지를 갱신합니다.
+피드/검색 요청 때마다 크롤링하지 않습니다. 백엔드는 현재 저장된 JSON 상태를 제공하고, 백엔드가 켜지면 `CRAWLER_STARTUP_REFRESH=true` 기준으로 백그라운드에서 즉시 1회 갱신한 뒤 지정된 간격마다 SKKU 공지 게시판을 크롤링해 추가/변경 공지를 갱신합니다.
 
 ```text
 GET  /api/crawl/status

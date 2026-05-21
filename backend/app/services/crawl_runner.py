@@ -15,9 +15,12 @@ load_dotenv()
 _state = {
     "enabled": os.getenv("CRAWLER_ENABLED", "false").lower() == "true",
     "interval_seconds": int(os.getenv("CRAWLER_INTERVAL_SECONDS", "3600")),
+    "startup_refresh": os.getenv("CRAWLER_STARTUP_REFRESH", "true").lower() == "true",
     "last_run_at": None,
     "last_result": None,
+    "last_error": None,
     "running": False,
+    "thread_alive": False,
 }
 _thread: threading.Thread | None = None
 
@@ -36,8 +39,9 @@ def run_crawl_once(crawler: CrawlerService | None = None) -> dict:
             summary["added"] += result["added"]
             summary["updated"] += result["updated"]
             summary["duplicates"] += result["duplicates"]
-        except Exception:
+        except Exception as exc:
             summary["errors"] += 1
+            _state["last_error"] = str(exc)
     _state["last_run_at"] = datetime.now().isoformat(timespec="seconds")
     _state["last_result"] = summary
     return summary
@@ -50,15 +54,27 @@ def rebuild_notice_cache(crawler: CrawlerService | None = None) -> dict:
 
 
 def get_crawl_status() -> dict:
-    return dict(_state)
+    return {**_state, "thread_alive": bool(_thread and _thread.is_alive())}
 
 
 def _loop() -> None:
-    while _state["enabled"]:
-        _state["running"] = True
-        run_crawl_once()
-        _state["running"] = False
+    if not _state["startup_refresh"]:
         time.sleep(_state["interval_seconds"])
+    while _state["enabled"]:
+        _run_background_cycle()
+        time.sleep(_state["interval_seconds"])
+
+
+def _run_background_cycle() -> None:
+    _state["running"] = True
+    try:
+        summary = run_crawl_once()
+        _state["last_result"] = summary
+        _state["last_run_at"] = datetime.now().isoformat(timespec="seconds")
+    except Exception as exc:
+        _state["last_error"] = str(exc)
+    finally:
+        _state["running"] = False
 
 
 def start_scheduler() -> None:
