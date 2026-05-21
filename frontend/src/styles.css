@@ -298,7 +298,22 @@ label,
   color: #5f5e5a;
   font-size: 11px;
 }
+.card-top {
+  justify-content: flex-start;
+}
+.card-source {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-date {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: #77746d;
+}
 .card-top b {
+  flex-shrink: 0;
   color: #a32d2d;
   background: #fcebeb;
   border-radius: 6px;
@@ -354,7 +369,27 @@ label,
   border-radius: 8px;
   background: #fff;
 }
-.detail-head > span { font-size: 12px; color: #0f6e56; font-weight: 800; }
+.detail-source-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 7px;
+  font-size: 12px;
+}
+.detail-source-row span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  color: #0f6e56;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.detail-source-row span:last-child {
+  flex-shrink: 0;
+  color: #77746d;
+  font-size: 11px;
+}
 .notice-meta {
   display: flex;
   flex-wrap: wrap;

@@ -79,6 +79,8 @@ def test_frontend_displays_notice_posted_date():
     assert "게시일" in app
     assert "notice.posted_at" in app
     assert "notice-meta" in styles
+    assert "card-source" in app
+    assert "card-date" in styles
     assert "deadlineLabel" in app
     assert "마감 " in app
 
