@@ -10,3 +10,8 @@ def list_user_notifications(user: User) -> list[NotificationView]:
 
 def mark_read(notification_id: str) -> Notification:
     return repository.mark_notification_read(notification_id)
+
+
+def delete_notification(notification_id: str, user: User) -> dict:
+    repository.delete_notification(notification_id, user.id)
+    return {"id": notification_id, "deleted": True}

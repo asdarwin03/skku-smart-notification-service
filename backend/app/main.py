@@ -124,6 +124,11 @@ def read_notification(notification_id: str, user: User = Depends(auth_service.re
     return notification_service.mark_read(notification_id)
 
 
+@app.delete("/api/notifications/{notification_id}")
+def delete_notification(notification_id: str, user: User = Depends(auth_service.require_user)):
+    return notification_service.delete_notification(notification_id, user)
+
+
 @app.put("/api/settings/subscriptions")
 def update_subscriptions(payload: SubscriptionUpdate, user: User = Depends(auth_service.require_user)):
     return user_service.update_subscriptions(user, payload)

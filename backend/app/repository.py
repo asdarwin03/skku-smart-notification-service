@@ -274,4 +274,15 @@ def mark_notification_read(notification_id: str) -> Notification:
     return notification
 
 
+def delete_notification(notification_id: str, user_id: str) -> None:
+    try:
+        notification = notifications[notification_id]
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="알림을 찾을 수 없습니다.") from exc
+    if notification.user_id != user_id:
+        raise HTTPException(status_code=404, detail="알림을 찾을 수 없습니다.")
+    del notifications[notification_id]
+    save_notifications(list(notifications.values()))
+
+
 initialize_state(load_storage=True)

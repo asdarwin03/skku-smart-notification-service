@@ -1,4 +1,4 @@
-import { Bell, Bookmark, BookmarkCheck, ChevronLeft, Home, Search, Settings, User, Tags, School, SlidersHorizontal } from "lucide-react";
+import { Bell, Bookmark, BookmarkCheck, ChevronLeft, Home, Search, Settings, User, Tags, School, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { request } from "./api";
 
@@ -265,9 +265,9 @@ function App() {
             {screen === "results" && <SearchResults query={query} results={results} openDetail={openDetail} toggleBookmark={toggleBookmark} setScreen={setScreen} />}
             {screen === "saved" && <NoticeList notices={saved} openDetail={openDetail} toggleBookmark={toggleBookmark} empty="저장한 공지가 없습니다." />}
             {screen === "subscription" && <Subscription user={user} sources={sources} token={token} refresh={loadBase} setMessage={setMessage} />}
-            {screen === "tags" && <TagSettings user={user} tags={tags} token={token} refresh={loadBase} />}
+            {screen === "tags" && <TagSettings user={user} tags={tags} token={token} refresh={loadBase} setMessage={setMessage} />}
             {screen === "notifications" && <NotificationSettings user={user} tags={tags} token={token} refresh={loadBase} />}
-            {screen === "notiflist" && <NotificationList notifications={notifications} token={token} reload={loadNotifications} openDetail={openDetail} />}
+            {screen === "notiflist" && <NotificationList notifications={notifications} token={token} reload={loadNotifications} openDetail={openDetail} setMessage={setMessage} />}
             {screen === "mypage" && <MyPage user={user} setScreen={setScreen} />}
             {screen === "appsettings" && <AppSettings user={user} token={token} refresh={async () => { await loadBase(); await loadFeed(); }} />}
               </div>
@@ -425,9 +425,16 @@ function Subscription({ user, sources, token, refresh, setMessage }) {
   return <div className="stack"><ChipGrid items={sources} selected={selected} label={(item) => `${item.name} · ${item.college}`} id={(item) => item.id} onToggle={(id) => setSelected(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])} /><button className="primary" onClick={save}>구독학과 저장</button></div>;
 }
 
-function TagSettings({ user, tags, token, refresh }) {
+function TagSettings({ user, tags, token, refresh, setMessage }) {
   const [selected, setSelected] = useState(user.subscribed_tags);
-  return <div className="stack"><ChipGrid items={tags} selected={selected} label={(item) => item} id={(item) => item} onToggle={(id) => setSelected(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])} /><button className="primary" onClick={async () => { await request("/settings/tags", { method: "PUT", body: JSON.stringify({ tags: selected }) }, token); await refresh(); }}>관심태그 저장</button></div>;
+  async function save() {
+    try {
+      await request("/settings/tags", { method: "PUT", body: JSON.stringify({ tags: selected }) }, token);
+      await refresh();
+      setMessage("관심태그 설정이 저장되었습니다.");
+    } catch (error) { setMessage(error.message); }
+  }
+  return <div className="stack"><ChipGrid items={tags} selected={selected} label={(item) => item} id={(item) => item} onToggle={(id) => setSelected(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])} /><button className="primary" onClick={save}>관심태그 저장</button></div>;
 }
 
 function NotificationSettings({ user, tags, token, refresh }) {
@@ -439,9 +446,30 @@ function NotificationSettings({ user, tags, token, refresh }) {
   return <div className="stack"><Section title="푸시 알림"><label className="toggle-row"><span>신규 공지 알림</span><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /></label><p className="muted">선택한 관심태그 공지와 마감 리마인더를 알림 목록에 표시합니다.</p></Section><Section title="알림 관심태그"><ChipGrid items={tags} selected={tagFilters} label={(item) => item} id={(item) => item} onToggle={toggleTag} /></Section><Section title="방해 금지 시간"><div className="time-row"><input type="time" value={dndStart} onChange={(e) => setDndStart(e.target.value)} /><span>부터</span><input type="time" value={dndEnd} onChange={(e) => setDndEnd(e.target.value)} /><span>까지</span></div></Section><button className="primary" onClick={async () => { await request("/settings/notifications", { method: "PUT", body: JSON.stringify({ enabled, tag_filters: tagFilters, dnd_start: dndStart, dnd_end: dndEnd }) }, token); await refresh(); }}>알림 설정 저장</button></div>;
 }
 
-function NotificationList({ notifications, token, reload, openDetail }) {
+function NotificationList({ notifications, token, reload, openDetail, setMessage }) {
+  const [removingIds, setRemovingIds] = useState([]);
   if (!notifications.length) return <div className="empty">알림이 없습니다.</div>;
-  return <div className="stack">{notifications.map((item) => <button className={`notification ${item.is_read ? "" : "unread"}`} key={item.id} onClick={async () => { await request(`/notifications/${item.id}/read`, { method: "POST" }, token); await reload(); await openDetail(item.notice_id); }}><span><b>{item.type === "new_notice" ? "신규 공지" : "마감 리마인더"}</b><small>{item.notice_source_name}</small><strong>{item.notice_title}</strong>{item.notice_deadline && <em>{deadlineLabel(item.notice_deadline)}</em>}</span><i>{item.is_read ? "읽음" : "읽지 않음"}</i></button>)}</div>;
+  async function openNotification(item) {
+    await request(`/notifications/${item.id}/read`, { method: "POST" }, token);
+    await reload();
+    await openDetail(item.notice_id);
+  }
+  async function dismissNotification(event, item) {
+    event.stopPropagation();
+    setRemovingIds((ids) => ids.includes(item.id) ? ids : [...ids, item.id]);
+    window.setTimeout(async () => {
+      try {
+        await request(`/notifications/${item.id}`, { method: "DELETE" }, token);
+        await reload();
+        setMessage("알림을 삭제했습니다.");
+      } catch (error) {
+        setMessage(error.message);
+      } finally {
+        setRemovingIds((ids) => ids.filter((id) => id !== item.id));
+      }
+    }, 260);
+  }
+  return <div className="stack">{notifications.map((item) => <div role="button" tabIndex={0} className={`notification ${item.is_read ? "" : "unread"} ${removingIds.includes(item.id) ? "is-removing" : ""}`} key={item.id} onClick={() => openNotification(item)} onKeyDown={(event) => { if (event.key === "Enter") openNotification(item); }}><span><b>{item.type === "new_notice" ? "신규 공지" : "마감 리마인더"}</b><small>{item.notice_source_name}</small><strong>{item.notice_title}</strong>{item.notice_deadline && <em>{deadlineLabel(item.notice_deadline)}</em>}</span><i>{item.is_read ? "읽음" : "읽지 않음"}</i><button className="notification-delete" aria-label="알림 삭제" onClick={(event) => dismissNotification(event, item)}><X size={14} /></button></div>)}</div>;
 }
 
 function MyPage({ user, setScreen }) {

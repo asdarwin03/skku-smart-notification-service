@@ -105,3 +105,16 @@ def test_frontend_adds_soft_motion_for_new_notices_and_screens():
     assert "@keyframes newNoticeGlow" in styles
     assert "newNoticeSheen" in styles
     assert "prefers-reduced-motion" in styles
+
+
+def test_frontend_tag_settings_toasts_and_notifications_can_be_dismissed():
+    app = Path("frontend/src/App.jsx").read_text(encoding="utf-8")
+    styles = Path("frontend/src/styles.css").read_text(encoding="utf-8")
+
+    assert "관심태그 설정이 저장되었습니다." in app
+    assert "setMessage" in app
+    assert 'request(`/notifications/${item.id}`' in app
+    assert "dismissNotification" in app
+    assert "notification-delete" in app
+    assert "is-removing" in app
+    assert "@keyframes notificationExit" in styles

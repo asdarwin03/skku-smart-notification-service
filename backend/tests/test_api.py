@@ -311,3 +311,15 @@ def test_notification_can_be_marked_read():
     response = client.post(f"/api/notifications/{notification['id']}/read", headers=headers)
     assert response.status_code == 200
     assert response.json()["is_read"] is True
+
+
+def test_notification_can_be_deleted():
+    headers = auth_headers()
+    notification = client.get("/api/notifications", headers=headers).json()["items"][0]
+
+    response = client.delete(f"/api/notifications/{notification['id']}", headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["deleted"] is True
+    remaining = client.get("/api/notifications", headers=headers).json()["items"]
+    assert notification["id"] not in {item["id"] for item in remaining}
