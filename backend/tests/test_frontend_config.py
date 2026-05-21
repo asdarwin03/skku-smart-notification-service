@@ -72,6 +72,15 @@ def test_detail_renders_original_notice_html_when_available():
     assert "skku-original" in styles
 
 
+def test_frontend_displays_notice_posted_date():
+    app = Path("frontend/src/App.jsx").read_text(encoding="utf-8")
+    styles = Path("frontend/src/styles.css").read_text(encoding="utf-8")
+
+    assert "게시일" in app
+    assert "notice.posted_at" in app
+    assert "notice-meta" in styles
+
+
 def test_frontend_adds_soft_motion_for_new_notices_and_screens():
     app = Path("frontend/src/App.jsx").read_text(encoding="utf-8")
     styles = Path("frontend/src/styles.css").read_text(encoding="utf-8")

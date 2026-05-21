@@ -355,6 +355,14 @@ label,
   background: #fff;
 }
 .detail-head > span { font-size: 12px; color: #0f6e56; font-weight: 800; }
+.notice-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: #5f5e5a;
+  font-size: 11px;
+}
 .dual-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .dual-actions button {
   min-height: 44px;
