@@ -189,17 +189,6 @@ label,
   background: #e1f5ee;
   color: #0f6e56;
 }
-.hero-band {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  align-items: center;
-  padding: 13px;
-  border-radius: 8px;
-  background: #faeeda;
-  color: #6b410e;
-  font-size: 12px;
-}
 .update-status {
   display: flex;
   flex-direction: column;

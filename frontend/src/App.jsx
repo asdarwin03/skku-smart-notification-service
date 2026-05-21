@@ -11,10 +11,10 @@ const tabs = [
 ];
 const summaryLabels = ["핵심", "대상", "신청기간", "신청", "제출", "지원방법", "참석", "확인", "유의"];
 const feedFilters = [
+  ["deadline", "마감 임박"],
   ["interest", "관심학과+태그"],
   ["source-interest", "관심학과"],
   ["tag-interest", "관심태그"],
-  ["deadline", "마감 임박"],
   ["latest", "최신"],
   ["unread", "읽지 않음"]
 ];
@@ -280,7 +280,6 @@ function Feed({ notices, filter, setFilter, openDetail, toggleBookmark, crawlSta
   return (
     <div className="stack">
       <NoticeUpdateStatus status={crawlStatus} refreshStatus={refreshStatus} />
-      <div className="hero-band"><b>마감 임박 공지</b><span>D-3 이내 공지를 놓치지 마세요.</span></div>
       <div className="filter-row">{feedFilters.map(([id, label]) => <button key={id} className={`chip ${filter === id ? "sel" : ""}`} onClick={() => setFilter(id)}>{label}</button>)}</div>
       <NoticeList notices={notices} openDetail={openDetail} toggleBookmark={toggleBookmark} empty="현재 조건에 해당하는 공지사항이 없습니다." />
     </div>
