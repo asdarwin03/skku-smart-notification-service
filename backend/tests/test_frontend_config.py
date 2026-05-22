@@ -118,3 +118,11 @@ def test_frontend_tag_settings_toasts_and_notifications_can_be_dismissed():
     assert "notification-delete" in app
     assert "is-removing" in app
     assert "@keyframes notificationExit" in styles
+
+
+def test_frontend_toast_messages_auto_close_after_two_seconds():
+    app = Path("frontend/src/App.jsx").read_text(encoding="utf-8")
+
+    assert "toastTimer" in app
+    assert "setMessage(\"\")" in app
+    assert "2000" in app

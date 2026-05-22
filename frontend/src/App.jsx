@@ -158,6 +158,12 @@ function App() {
   }, [animatedNoticeIds]);
 
   useEffect(() => {
+    if (!message) return;
+    const toastTimer = window.setTimeout(() => setMessage(""), 2000);
+    return () => window.clearTimeout(toastTimer);
+  }, [message]);
+
+  useEffect(() => {
     return () => {
       if (screenTransitionTimer.current) window.clearTimeout(screenTransitionTimer.current);
     };
