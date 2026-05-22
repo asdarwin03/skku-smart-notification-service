@@ -210,8 +210,8 @@ def test_tag_interest_feed_only_uses_subscribed_tags():
     assert "crawl-humanities-exchange" not in notice_ids
 
 
-def test_latest_feed_includes_all_sources_not_only_subscriptions():
-    response = client.get("/api/notices", params={"filter": "latest"}, headers=auth_headers())
+def test_all_feed_includes_all_sources_not_only_subscriptions():
+    response = client.get("/api/notices", params={"filter": "all"}, headers=auth_headers())
 
     assert response.status_code == 200
     source_ids = {notice["source_id"] for notice in response.json()["items"]}
@@ -221,7 +221,7 @@ def test_latest_feed_includes_all_sources_not_only_subscriptions():
 
 
 def test_deadline_soon_uses_current_day_window():
-    response = client.get("/api/notices", params={"filter": "latest"}, headers=auth_headers())
+    response = client.get("/api/notices", params={"filter": "all"}, headers=auth_headers())
 
     assert response.status_code == 200
     notices = {notice["id"]: notice for notice in response.json()["items"]}

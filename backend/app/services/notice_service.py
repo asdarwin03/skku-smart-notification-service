@@ -38,6 +38,8 @@ def _matches_tag_interest(notice: Notice, user: User) -> bool:
 
 
 def _matches_feed_filter(notice: Notice, user: User, filter_name: str) -> bool:
+    if filter_name == "all":
+        return True
     if filter_name == "interest":
         return _matches_source_interest(notice, user) or _matches_tag_interest(notice, user)
     if filter_name == "source-tag-interest":

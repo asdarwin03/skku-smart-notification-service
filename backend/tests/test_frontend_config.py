@@ -133,3 +133,10 @@ def test_frontend_exposes_source_and_tag_interest_filter():
 
     assert "source-tag-interest" in app
     assert "구독학과 & 관심태그" in app
+
+
+def test_frontend_labels_unfiltered_feed_as_all_not_latest():
+    app = Path("frontend/src/App.jsx").read_text(encoding="utf-8")
+
+    assert '["all", "전체"]' in app
+    assert '"최신"' not in app

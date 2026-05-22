@@ -16,7 +16,7 @@ const feedFilters = [
   ["source-tag-interest", "구독학과 & 관심태그"],
   ["source-interest", "구독학과"],
   ["tag-interest", "관심태그"],
-  ["latest", "최신"],
+  ["all", "전체"],
   ["unread", "읽지 않음"]
 ];
 
