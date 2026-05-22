@@ -207,6 +207,26 @@ def test_upsert_crawled_notices_deduplicates_similar_content():
     assert len(list_notices()) == before
 
 
+def test_upsert_crawled_notices_keeps_similar_notices_from_different_sources():
+    reset_state()
+    first = parse_notice_detail(
+        DETAIL_HTML,
+        source_id="src-sw",
+        source_url="https://skb.skku.edu/cse/notice.do?articleNo=1001&mode=view",
+    )
+    second = parse_notice_detail(
+        DETAIL_HTML.replace("[학사] AI 세미나 신청 안내", "[행사/세미나] AI 세미나 신청 안내"),
+        source_id="src-ee",
+        source_url="https://eee.skku.edu/eee/notice.do?articleNo=1001&mode=view",
+    )
+
+    result = upsert_crawled_notices([first, second])
+
+    assert result["added"] == 2
+    assert result["duplicates"] == 0
+    assert {notice.source_id for notice in list_notices()} == {"src-sw", "src-ee"}
+
+
 def test_upsert_crawled_notices_adds_new_notice():
     reset_state()
     incoming = parse_notice_detail(

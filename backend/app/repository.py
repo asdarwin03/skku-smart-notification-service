@@ -146,6 +146,8 @@ def upsert_crawled_notices(crawled_items: list[CrawledNotice]) -> dict:
             continue
         duplicate = None
         for existing in notices.values():
+            if existing.source_id != incoming.source_id:
+                continue
             result = are_similar_notices(incoming.model_dump(), existing.model_dump())
             if result.is_duplicate:
                 duplicate = (existing, result)
