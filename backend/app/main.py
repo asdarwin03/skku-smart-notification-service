@@ -134,6 +134,11 @@ def read_notification(notification_id: str, user: User = Depends(auth_service.re
     return notification_service.mark_read(notification_id)
 
 
+@app.delete("/api/notifications")
+def delete_notifications(scope: str = "read", user: User = Depends(auth_service.require_user)):
+    return notification_service.delete_notifications(scope, user)
+
+
 @app.delete("/api/notifications/{notification_id}")
 def delete_notification(notification_id: str, user: User = Depends(auth_service.require_user)):
     return notification_service.delete_notification(notification_id, user)

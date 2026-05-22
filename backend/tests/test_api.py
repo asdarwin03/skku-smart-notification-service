@@ -376,6 +376,44 @@ def test_notification_can_be_deleted():
     assert notification["id"] not in {item["id"] for item in remaining}
 
 
+def test_read_notifications_can_be_bulk_deleted_without_deleting_unread():
+    headers = auth_headers()
+    notice = client.get("/api/notices", headers=headers).json()["items"][0]
+    repository.notifications["notif-read"] = Notification(
+        id="notif-read",
+        user_id=repository.get_user().id,
+        notice_id=notice["id"],
+        type="new_notice",
+        sent_at=datetime(2026, 5, 21, 9, 0, 0),
+        is_read=True,
+    )
+    repository.notifications["notif-unread"] = Notification(
+        id="notif-unread",
+        user_id=repository.get_user().id,
+        notice_id=notice["id"],
+        type="new_notice",
+        sent_at=datetime(2026, 5, 21, 10, 0, 0),
+        is_read=False,
+    )
+
+    response = client.delete("/api/notifications", params={"scope": "read"}, headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["deleted"] >= 1
+    remaining_ids = {item["id"] for item in client.get("/api/notifications", headers=headers).json()["items"]}
+    assert "notif-read" not in remaining_ids
+    assert "notif-unread" in remaining_ids
+
+
+def test_all_notifications_can_be_bulk_deleted():
+    headers = auth_headers()
+    response = client.delete("/api/notifications", params={"scope": "all"}, headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["deleted"] >= 1
+    assert client.get("/api/notifications", headers=headers).json()["items"] == []
+
+
 def test_stale_notification_references_are_ignored_and_removed():
     headers = auth_headers()
     repository.notifications["notif-stale"] = Notification(

@@ -285,4 +285,17 @@ def delete_notification(notification_id: str, user_id: str) -> None:
     save_notifications(list(notifications.values()))
 
 
+def delete_notifications(user_id: str, read_only: bool = False) -> int:
+    target_ids = [
+        notification.id
+        for notification in notifications.values()
+        if notification.user_id == user_id and (not read_only or notification.is_read)
+    ]
+    for notification_id in target_ids:
+        del notifications[notification_id]
+    if target_ids:
+        save_notifications(list(notifications.values()))
+    return len(target_ids)
+
+
 initialize_state(load_storage=True)

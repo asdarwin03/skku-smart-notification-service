@@ -24,3 +24,10 @@ def mark_read(notification_id: str) -> Notification:
 def delete_notification(notification_id: str, user: User) -> dict:
     repository.delete_notification(notification_id, user.id)
     return {"id": notification_id, "deleted": True}
+
+
+def delete_notifications(scope: str, user: User) -> dict:
+    if scope not in {"read", "all"}:
+        return {"deleted": 0, "scope": scope}
+    deleted = repository.delete_notifications(user.id, read_only=scope == "read")
+    return {"deleted": deleted, "scope": scope}

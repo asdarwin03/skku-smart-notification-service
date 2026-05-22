@@ -120,6 +120,19 @@ def test_frontend_tag_settings_toasts_and_notifications_can_be_dismissed():
     assert "@keyframes notificationExit" in styles
 
 
+def test_frontend_notification_list_has_bulk_delete_actions():
+    app = Path("frontend/src/App.jsx").read_text(encoding="utf-8")
+    styles = Path("frontend/src/styles.css").read_text(encoding="utf-8")
+
+    assert "deleteNotifications" in app
+    assert 'scope=${scope}' in app
+    assert 'deleteNotifications("read")' in app
+    assert 'deleteNotifications("all")' in app
+    assert "읽음 삭제" in app
+    assert "전체 삭제" in app
+    assert "notification-actions" in styles
+
+
 def test_frontend_toast_messages_auto_close_after_two_seconds():
     app = Path("frontend/src/App.jsx").read_text(encoding="utf-8")
 
