@@ -177,9 +177,28 @@ def test_frontend_exposes_posted_date_filters_for_feed_and_saved_notices():
     assert "DateRangeFilter" in app
     assert "feedDateFilter" in app
     assert "savedDateFilter" in app
+    assert "searchDateFilter" in app
     assert "posted_from" in app
     assert "posted_to" in app
     assert 'type="checkbox"' in app
     assert 'type="date"' in app
     assert "disabled={!value.enabled}" in app
     assert "date-filter" in styles
+
+
+def test_frontend_combines_subscription_and_tag_settings_screen():
+    app = Path("frontend/src/App.jsx").read_text(encoding="utf-8")
+
+    assert "PreferenceSettings" in app
+    assert "구독학과 및 관심태그 설정" in app
+    assert '["preferences", SlidersHorizontal, "구독학과 및 관심태그 설정"]' in app
+    assert 'screen === "subscription"' not in app
+    assert 'screen === "tags"' not in app
+
+
+def test_initial_profile_screen_hides_topbar_shortcut_actions():
+    app = Path("frontend/src/App.jsx").read_text(encoding="utf-8")
+
+    assert "showActions={screen !== \"profile\"}" in app
+    assert 'const canBack = screen !== "profile"' in app
+    assert "{showActions &&" in app

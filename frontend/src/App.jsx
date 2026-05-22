@@ -1,4 +1,4 @@
-import { Bell, Bookmark, BookmarkCheck, ChevronLeft, Home, Search, Settings, User, Tags, School, SlidersHorizontal, X } from "lucide-react";
+import { Bell, Bookmark, BookmarkCheck, ChevronLeft, Home, Search, Settings, User, School, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { request } from "./api";
 
@@ -75,6 +75,7 @@ function App() {
   const [feedFilter, setFeedFilter] = useState("interest");
   const [feedDateFilter, setFeedDateFilter] = useState(defaultDateFilter);
   const [savedDateFilter, setSavedDateFilter] = useState(defaultDateFilter);
+  const [searchDateFilter, setSearchDateFilter] = useState(defaultDateFilter);
   const [crawlStatus, setCrawlStatus] = useState(null);
   const [animatedNoticeIds, setAnimatedNoticeIds] = useState([]);
   const previousNoticeIds = useRef(new Set());
@@ -193,6 +194,10 @@ function App() {
     return () => window.clearInterval(timer);
   }, [screen, token]);
 
+  useEffect(() => {
+    if (screen === "results" && query) doSearch(query);
+  }, [searchDateFilter]);
+
   async function refreshHome() {
     await Promise.all([loadCrawlStatus(), loadFeed(), loadNotifications()]);
   }
@@ -224,7 +229,7 @@ function App() {
 
   async function doSearch(text = query) {
     try {
-      const data = await request(`/search?q=${encodeURIComponent(text)}`, {}, token);
+      const data = await request(`/search?q=${encodeURIComponent(text)}${dateRangeQuery(searchDateFilter)}`, {}, token);
       setResults(data.items);
       setQuery(text);
       setScreen("results");
@@ -249,7 +254,7 @@ function App() {
   }
 
   const shellTitle = useMemo(() => {
-    const titles = { feed: "SKKU:SNS", search: "통합 검색", results: "검색 결과", saved: "저장 공지", subscription: "구독학과", tags: "관심태그", notifications: "알림 설정", notiflist: "알림 목록", mypage: "마이페이지", appsettings: "앱 설정", detail: "공지 상세", profile: "초기 프로필 설정" };
+    const titles = { feed: "SKKU:SNS", search: "통합 검색", results: "검색 결과", saved: "저장 공지", preferences: "구독학과 및 관심태그 설정", notifications: "알림 설정", notiflist: "알림 목록", mypage: "마이페이지", appsettings: "앱 설정", detail: "공지 상세", profile: "초기 프로필 설정" };
     return titles[screen] || "SKKU:SNS";
   }, [screen]);
 
@@ -268,7 +273,7 @@ function App() {
             <>
               <StatusBar />
               <div className={`topbar-motion ${isScreenFading ? "fade-out" : ""}`} key={`topbar-${screen}`}>
-                <TopBar title={shellTitle} screen={screen} unreadCount={notifications.filter((item) => !item.is_read).length} goBack={() => setScreen(previous)} goSearch={() => setScreen("search")} goNotifications={() => setScreen("notiflist")} />
+                <TopBar title={shellTitle} screen={screen} showActions={screen !== "profile"} unreadCount={notifications.filter((item) => !item.is_read).length} goBack={() => setScreen(previous)} goSearch={() => setScreen("search")} goNotifications={() => setScreen("notiflist")} />
               </div>
             </>
           )}
@@ -281,10 +286,9 @@ function App() {
             {screen === "feed" && <Feed notices={notices} filter={feedFilter} setFilter={setFeedFilter} dateFilter={feedDateFilter} setDateFilter={setFeedDateFilter} openDetail={openDetail} toggleBookmark={toggleBookmark} crawlStatus={crawlStatus} refreshStatus={refreshHome} animatedNoticeIds={animatedNoticeIds} />}
             {screen === "detail" && selected && <Detail notice={selected} toggleBookmark={toggleBookmark} toggleDeadlineAlert={toggleDeadlineAlert} />}
             {screen === "search" && <SearchScreen query={query} setQuery={setQuery} tags={tags} doSearch={doSearch} />}
-            {screen === "results" && <SearchResults query={query} results={results} openDetail={openDetail} toggleBookmark={toggleBookmark} setScreen={setScreen} />}
+            {screen === "results" && <SearchResults query={query} results={results} dateFilter={searchDateFilter} setDateFilter={setSearchDateFilter} openDetail={openDetail} toggleBookmark={toggleBookmark} setScreen={setScreen} />}
             {screen === "saved" && <SavedScreen notices={saved} dateFilter={savedDateFilter} setDateFilter={setSavedDateFilter} openDetail={openDetail} toggleBookmark={toggleBookmark} />}
-            {screen === "subscription" && <Subscription user={user} sources={sources} token={token} refresh={loadBase} setMessage={setMessage} />}
-            {screen === "tags" && <TagSettings user={user} tags={tags} token={token} refresh={loadBase} setMessage={setMessage} />}
+            {screen === "preferences" && <PreferenceSettings user={user} sources={sources} tags={tags} token={token} refresh={loadBase} setMessage={setMessage} />}
             {screen === "notifications" && <NotificationSettings user={user} tags={tags} token={token} refresh={loadBase} />}
             {screen === "notiflist" && <NotificationList notifications={notifications} token={token} reload={loadNotifications} openDetail={openDetail} setMessage={setMessage} />}
             {screen === "mypage" && <MyPage user={user} setScreen={setScreen} />}
@@ -303,14 +307,14 @@ function StatusBar() {
   return <div className="status-bar"><span>13:23</span><span>LTE 82%</span></div>;
 }
 
-function TopBar({ title, screen, unreadCount, goBack, goSearch, goNotifications }) {
-  const canBack = !["feed", "search", "saved", "mypage"].includes(screen);
+function TopBar({ title, screen, showActions = true, unreadCount, goBack, goSearch, goNotifications }) {
+  const canBack = screen !== "profile" && !["feed", "search", "saved", "mypage"].includes(screen);
   return (
     <div className="topbar">
       {canBack && <button className="icon-btn" onClick={goBack}><ChevronLeft size={20} /></button>}
       <h1>{title}</h1>
-      <button className="icon-btn" onClick={goSearch}><Search size={19} /></button>
-      <button className="icon-btn" onClick={goNotifications}><Bell size={19} />{unreadCount > 0 && <span className="dot" />}</button>
+      {showActions && <button className="icon-btn" onClick={goSearch}><Search size={19} /></button>}
+      {showActions && <button className="icon-btn" onClick={goNotifications}><Bell size={19} />{unreadCount > 0 && <span className="dot" />}</button>}
     </div>
   );
 }
@@ -453,32 +457,23 @@ function SearchScreen({ query, setQuery, tags, doSearch }) {
   return <div className="stack"><div className="search-box"><Search size={18} /><input value={query} placeholder="검색어를 입력하세요" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && doSearch()} /></div><button className="primary" onClick={() => doSearch()}>검색</button><Section title="추천 태그"><div className="chips">{tags.map((tag) => <button className="chip" key={tag} onClick={() => doSearch(`#${tag}`)}>#{tag}</button>)}</div></Section><Section title="최근 검색어"><button className="list-row" onClick={() => doSearch("#AI & !장학금")}>#AI & !장학금</button><button className="list-row" onClick={() => doSearch("인턴 | 교환학생")}>인턴 | 교환학생</button></Section></div>;
 }
 
-function SearchResults({ query, results, openDetail, toggleBookmark, setScreen }) {
-  return <div className="stack"><div className="result-summary"><span>검색어</span><b>{query}</b><em>{results.length}개 결과</em><button onClick={() => setScreen("search")}>검색 수정</button></div><NoticeList notices={results} openDetail={openDetail} toggleBookmark={toggleBookmark} empty="검색 결과가 없습니다." /></div>;
+function SearchResults({ query, results, dateFilter, setDateFilter, openDetail, toggleBookmark, setScreen }) {
+  return <div className="stack"><div className="result-summary"><span>검색어</span><b>{query}</b><em>{results.length}개 결과</em><button onClick={() => setScreen("search")}>검색 수정</button></div><DateRangeFilter value={dateFilter} onChange={setDateFilter} /><NoticeList notices={results} openDetail={openDetail} toggleBookmark={toggleBookmark} empty="검색 결과가 없습니다." /></div>;
 }
 
-function Subscription({ user, sources, token, refresh, setMessage }) {
-  const [selected, setSelected] = useState(user.subscribed_sources);
+function PreferenceSettings({ user, sources, tags, token, refresh, setMessage }) {
+  const [sourceIds, setSourceIds] = useState(user.subscribed_sources);
+  const [selectedTags, setSelectedTags] = useState(user.subscribed_tags);
+  const toggle = (value, list, setter) => setter(list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
   async function save() {
     try {
-      await request("/settings/subscriptions", { method: "PUT", body: JSON.stringify({ source_ids: selected }) }, token);
+      await request("/settings/subscriptions", { method: "PUT", body: JSON.stringify({ source_ids: sourceIds }) }, token);
+      await request("/settings/tags", { method: "PUT", body: JSON.stringify({ tags: selectedTags }) }, token);
       await refresh();
-      setMessage("구독 설정이 저장되었습니다.");
+      setMessage("구독학과 및 관심태그 설정이 저장되었습니다.");
     } catch (error) { setMessage(error.message); }
   }
-  return <div className="stack"><ChipGrid items={sources} selected={selected} label={(item) => `${item.name} · ${item.college}`} id={(item) => item.id} onToggle={(id) => setSelected(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])} /><button className="primary" onClick={save}>구독학과 저장</button></div>;
-}
-
-function TagSettings({ user, tags, token, refresh, setMessage }) {
-  const [selected, setSelected] = useState(user.subscribed_tags);
-  async function save() {
-    try {
-      await request("/settings/tags", { method: "PUT", body: JSON.stringify({ tags: selected }) }, token);
-      await refresh();
-      setMessage("관심태그 설정이 저장되었습니다.");
-    } catch (error) { setMessage(error.message); }
-  }
-  return <div className="stack"><ChipGrid items={tags} selected={selected} label={(item) => item} id={(item) => item} onToggle={(id) => setSelected(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])} /><button className="primary" onClick={save}>관심태그 저장</button></div>;
+  return <div className="stack"><Section title="구독학과 선택"><ChipGrid items={sources} selected={sourceIds} label={(item) => `${item.name} · ${item.college}`} id={(item) => item.id} onToggle={(id) => toggle(id, sourceIds, setSourceIds)} /></Section><Section title="관심태그 선택"><ChipGrid items={tags} selected={selectedTags} label={(item) => item} id={(item) => item} onToggle={(id) => toggle(id, selectedTags, setSelectedTags)} /></Section><button className="primary" onClick={save}>구독학과 및 관심태그 저장</button></div>;
 }
 
 function NotificationSettings({ user, tags, token, refresh }) {
@@ -536,7 +531,7 @@ function NotificationList({ notifications, token, reload, openDetail, setMessage
 }
 
 function MyPage({ user, setScreen }) {
-  return <div className="stack"><Info user={user} />{[["subscription", Tags, "구독학과"], ["tags", SlidersHorizontal, "관심태그"], ["notifications", Bell, "알림 설정"], ["appsettings", Settings, "앱 설정"]].map(([id, Icon, label]) => <button className="menu-row" key={id} onClick={() => setScreen(id)}><Icon size={18} />{label}</button>)}</div>;
+  return <div className="stack"><Info user={user} />{[["preferences", SlidersHorizontal, "구독학과 및 관심태그 설정"], ["notifications", Bell, "알림 설정"], ["appsettings", Settings, "앱 설정"]].map(([id, Icon, label]) => <button className="menu-row" key={id} onClick={() => setScreen(id)}><Icon size={18} />{label}</button>)}</div>;
 }
 
 function AppSettings({ user, token, refresh }) {

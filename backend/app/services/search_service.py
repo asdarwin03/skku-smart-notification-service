@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import date
+
 from fastapi import HTTPException
 
 from .. import repository
@@ -65,7 +67,22 @@ def _plain_query_score(notice: Notice, terms: list[str]) -> int:
     return score
 
 
-def search(user: User, query: str, source_id: str | None = None, deadline: str | None = None) -> list[NoticeView]:
+def _matches_posted_range(notice: Notice, posted_from: date | None, posted_to: date | None) -> bool:
+    if posted_from and notice.posted_at < posted_from:
+        return False
+    if posted_to and notice.posted_at > posted_to:
+        return False
+    return True
+
+
+def search(
+    user: User,
+    query: str,
+    source_id: str | None = None,
+    deadline: str | None = None,
+    posted_from: date | None = None,
+    posted_to: date | None = None,
+) -> list[NoticeView]:
     normalized = " ".join(query.split())
     if not normalized:
         raise HTTPException(status_code=400, detail="검색어를 입력해주세요.")
@@ -78,6 +95,8 @@ def search(user: User, query: str, source_id: str | None = None, deadline: str |
         if source_id and notice.source_id != source_id:
             continue
         if deadline == "has_deadline" and notice.deadline is None:
+            continue
+        if not _matches_posted_range(notice, posted_from, posted_to):
             continue
         if advanced:
             if _matches_query(notice, normalized):

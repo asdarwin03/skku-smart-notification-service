@@ -111,8 +111,15 @@ def toggle_deadline_alert(notice_id: str, user: User = Depends(auth_service.requ
 
 
 @app.get("/api/search")
-def search(q: str, source_id: str | None = None, deadline: str | None = None, user: User = Depends(auth_service.require_user)):
-    return {"items": search_service.search(user, q, source_id, deadline)}
+def search(
+    q: str,
+    source_id: str | None = None,
+    deadline: str | None = None,
+    posted_from: date | None = None,
+    posted_to: date | None = None,
+    user: User = Depends(auth_service.require_user),
+):
+    return {"items": search_service.search(user, q, source_id, deadline, posted_from, posted_to)}
 
 
 @app.get("/api/bookmarks")

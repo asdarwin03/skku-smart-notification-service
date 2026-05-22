@@ -279,6 +279,19 @@ def test_search_matches_split_terms_across_title_and_content():
     assert "crawl-humanities-ai" in notice_ids
 
 
+def test_search_can_filter_by_posted_date_range():
+    response = client.get(
+        "/api/search",
+        params={"q": "AI", "posted_from": "2026-05-18", "posted_to": "2026-05-18"},
+        headers=auth_headers(),
+    )
+
+    assert response.status_code == 200
+    notice_ids = {notice["id"] for notice in response.json()["items"]}
+    assert "crawl-sw-ai" in notice_ids
+    assert "crawl-humanities-ai" not in notice_ids
+
+
 def test_search_rejects_empty_query():
     response = client.get("/api/search", params={"q": "   "}, headers=auth_headers())
     assert response.status_code == 400
