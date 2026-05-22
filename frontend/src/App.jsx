@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { request } from "./api";
 
 const defaultNotification = { enabled: true, tag_filters: ["AI"], dnd_start: "23:00", dnd_end: "07:00" };
+const defaultDateFilter = { enabled: false, from: "", to: "" };
 const tabs = [
   ["feed", Home, "홈"],
   ["search", Search, "검색"],
@@ -30,6 +31,14 @@ function deadlineLabel(value) {
 
 function dateLabel(value) {
   return value ? value.replaceAll("-", ".") : "날짜 없음";
+}
+
+function dateRangeQuery(value) {
+  if (!value.enabled) return "";
+  const params = new URLSearchParams();
+  if (value.from) params.set("posted_from", value.from);
+  if (value.to) params.set("posted_to", value.to);
+  return params.toString() ? `&${params.toString()}` : "";
 }
 
 function normalizeSummary(summary = "") {
@@ -64,6 +73,8 @@ function App() {
   const [results, setResults] = useState([]);
   const [message, setMessage] = useState("");
   const [feedFilter, setFeedFilter] = useState("interest");
+  const [feedDateFilter, setFeedDateFilter] = useState(defaultDateFilter);
+  const [savedDateFilter, setSavedDateFilter] = useState(defaultDateFilter);
   const [crawlStatus, setCrawlStatus] = useState(null);
   const [animatedNoticeIds, setAnimatedNoticeIds] = useState([]);
   const previousNoticeIds = useRef(new Set());
@@ -98,7 +109,7 @@ function App() {
 
   async function loadFeed(filter = feedFilter) {
     if (!token) return;
-    const data = await request(`/notices?filter=${filter}`, {}, token);
+    const data = await request(`/notices?filter=${filter}${dateRangeQuery(feedDateFilter)}`, {}, token);
     const nextIds = new Set(data.items.map((item) => item.id));
     const addedIds = data.items.map((item) => item.id).filter((id) => !previousNoticeIds.current.has(id));
     const sameFilter = previousFeedFilter.current === filter;
@@ -113,7 +124,8 @@ function App() {
   }
 
   async function loadSaved(nextToken = token) {
-    const data = await request("/bookmarks", {}, nextToken);
+    const query = dateRangeQuery(savedDateFilter).replace(/^&/, "?");
+    const data = await request(`/bookmarks${query}`, {}, nextToken);
     setSaved(data.items);
   }
 
@@ -150,7 +162,7 @@ function App() {
     if (screen === "feed") loadFeed();
     if (screen === "saved") loadSaved();
     if (screen === "notiflist") loadNotifications();
-  }, [screen, feedFilter, token]);
+  }, [screen, feedFilter, feedDateFilter, savedDateFilter, token]);
 
   useEffect(() => {
     if (!animatedNoticeIds.length) return;
@@ -266,11 +278,11 @@ function App() {
               <div className={`screen-motion ${isScreenFading ? "fade-out" : ""}`} key={screen}>
             {screen === "login" && <Login onLogin={login} />}
             {screen === "profile" && <Profile user={user} sources={sources} tags={tags} onSave={saveProfile} />}
-            {screen === "feed" && <Feed notices={notices} filter={feedFilter} setFilter={setFeedFilter} openDetail={openDetail} toggleBookmark={toggleBookmark} crawlStatus={crawlStatus} refreshStatus={refreshHome} animatedNoticeIds={animatedNoticeIds} />}
+            {screen === "feed" && <Feed notices={notices} filter={feedFilter} setFilter={setFeedFilter} dateFilter={feedDateFilter} setDateFilter={setFeedDateFilter} openDetail={openDetail} toggleBookmark={toggleBookmark} crawlStatus={crawlStatus} refreshStatus={refreshHome} animatedNoticeIds={animatedNoticeIds} />}
             {screen === "detail" && selected && <Detail notice={selected} toggleBookmark={toggleBookmark} toggleDeadlineAlert={toggleDeadlineAlert} />}
             {screen === "search" && <SearchScreen query={query} setQuery={setQuery} tags={tags} doSearch={doSearch} />}
             {screen === "results" && <SearchResults query={query} results={results} openDetail={openDetail} toggleBookmark={toggleBookmark} setScreen={setScreen} />}
-            {screen === "saved" && <NoticeList notices={saved} openDetail={openDetail} toggleBookmark={toggleBookmark} empty="저장한 공지가 없습니다." />}
+            {screen === "saved" && <SavedScreen notices={saved} dateFilter={savedDateFilter} setDateFilter={setSavedDateFilter} openDetail={openDetail} toggleBookmark={toggleBookmark} />}
             {screen === "subscription" && <Subscription user={user} sources={sources} token={token} refresh={loadBase} setMessage={setMessage} />}
             {screen === "tags" && <TagSettings user={user} tags={tags} token={token} refresh={loadBase} setMessage={setMessage} />}
             {screen === "notifications" && <NotificationSettings user={user} tags={tags} token={token} refresh={loadBase} />}
@@ -347,13 +359,38 @@ function ChipGrid({ items, selected, label, id, onToggle }) {
   return <div className="chips">{items.map((item) => <button key={id(item)} className={`chip ${selected.includes(id(item)) ? "sel" : ""}`} onClick={() => onToggle(id(item))}>{label(item)}</button>)}</div>;
 }
 
-function Feed({ notices, filter, setFilter, openDetail, toggleBookmark, crawlStatus, refreshStatus, animatedNoticeIds }) {
+function Feed({ notices, filter, setFilter, dateFilter, setDateFilter, openDetail, toggleBookmark, crawlStatus, refreshStatus, animatedNoticeIds }) {
   return (
     <div className="stack">
       <NoticeUpdateStatus status={crawlStatus} refreshStatus={refreshStatus} />
       <div className="filter-row">{feedFilters.map(([id, label]) => <button key={id} className={`chip ${filter === id ? "sel" : ""}`} onClick={() => setFilter(id)}>{label}</button>)}</div>
+      <DateRangeFilter value={dateFilter} onChange={setDateFilter} />
       <NoticeList notices={notices} openDetail={openDetail} toggleBookmark={toggleBookmark} empty="현재 조건에 해당하는 공지사항이 없습니다." animatedNoticeIds={animatedNoticeIds} />
     </div>
+  );
+}
+
+function SavedScreen({ notices, dateFilter, setDateFilter, openDetail, toggleBookmark }) {
+  return (
+    <div className="stack">
+      <DateRangeFilter value={dateFilter} onChange={setDateFilter} />
+      <NoticeList notices={notices} openDetail={openDetail} toggleBookmark={toggleBookmark} empty="저장한 공지가 없습니다." />
+    </div>
+  );
+}
+
+function DateRangeFilter({ value, onChange }) {
+  const update = (patch) => onChange({ ...value, ...patch });
+  return (
+    <section className={`date-filter ${value.enabled ? "enabled" : ""}`}>
+      <label><input type="checkbox" checked={value.enabled} onChange={(event) => update({ enabled: event.target.checked })} />게시일 기간 필터</label>
+      <div className="date-filter-fields">
+        <input type="date" value={value.from} disabled={!value.enabled} onChange={(event) => update({ from: event.target.value })} aria-label="게시일 시작" />
+        <span>부터</span>
+        <input type="date" value={value.to} disabled={!value.enabled} onChange={(event) => update({ to: event.target.value })} aria-label="게시일 종료" />
+        <span>까지</span>
+      </div>
+    </section>
   );
 }
 

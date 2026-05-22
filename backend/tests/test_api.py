@@ -220,6 +220,21 @@ def test_all_feed_includes_all_sources_not_only_subscriptions():
     assert "src-natural" in source_ids
 
 
+def test_feed_can_filter_by_posted_date_range():
+    response = client.get(
+        "/api/notices",
+        params={"filter": "all", "posted_from": "2026-05-14", "posted_to": "2026-05-18"},
+        headers=auth_headers(),
+    )
+
+    assert response.status_code == 200
+    notice_ids = {notice["id"] for notice in response.json()["items"]}
+    assert "crawl-sw-ai" in notice_ids
+    assert "crawl-gba-intern" in notice_ids
+    assert "crawl-humanities-ai" not in notice_ids
+    assert "crawl-humanities-exchange" not in notice_ids
+
+
 def test_deadline_soon_uses_current_day_window():
     response = client.get("/api/notices", params={"filter": "all"}, headers=auth_headers())
 
@@ -278,6 +293,23 @@ def test_bookmark_toggle_updates_saved_notices():
     assert response.json()["is_bookmarked"] is True
     saved = client.get("/api/bookmarks", headers=headers).json()["items"]
     assert any(item["id"] == notice_id for item in saved)
+
+
+def test_saved_notices_can_filter_by_posted_date_range():
+    headers = auth_headers()
+    for notice_id in ["crawl-sw-ai", "crawl-gba-intern", "crawl-humanities-ai"]:
+        response = client.post(f"/api/notices/{notice_id}/bookmark", headers=headers)
+        assert response.status_code == 200
+
+    response = client.get(
+        "/api/bookmarks",
+        params={"posted_from": "2026-05-14", "posted_to": "2026-05-18"},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    notice_ids = {notice["id"] for notice in response.json()["items"]}
+    assert notice_ids == {"crawl-sw-ai", "crawl-gba-intern"}
 
 
 def test_deadline_alert_requires_deadline():

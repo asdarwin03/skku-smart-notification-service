@@ -224,6 +224,55 @@ label,
   background: #e1f5ee;
   color: #0f6e56;
 }
+.date-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 11px 12px;
+  border: 1px solid rgba(0,0,0,.08);
+  border-radius: 8px;
+  background: #fff;
+}
+.date-filter.enabled {
+  border-color: rgba(15,110,86,.24);
+  background: #f6fbf8;
+}
+.date-filter label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #2f2e2a;
+  font-size: 12px;
+  font-weight: 800;
+}
+.date-filter input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: #0f6e56;
+}
+.date-filter-fields {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto;
+  gap: 6px;
+  align-items: center;
+  color: #6f6d66;
+  font-size: 11px;
+}
+.date-filter-fields input {
+  min-width: 0;
+  height: 34px;
+  border: 1px solid rgba(0,0,0,.12);
+  border-radius: 8px;
+  padding: 0 6px;
+  background: #fff;
+  color: #1a1a18;
+  font-size: 11px;
+}
+.date-filter-fields input:disabled {
+  color: #aaa79f;
+  background: #f1f0ec;
+  cursor: not-allowed;
+}
 .update-status {
   display: flex;
   flex-direction: column;

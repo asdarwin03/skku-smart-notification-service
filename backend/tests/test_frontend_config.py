@@ -155,3 +155,18 @@ def test_frontend_feed_filters_are_ordered_for_scanning():
         '  ["unread", "읽지 않음"]'
     )
     assert expected in app
+
+
+def test_frontend_exposes_posted_date_filters_for_feed_and_saved_notices():
+    app = Path("frontend/src/App.jsx").read_text(encoding="utf-8")
+    styles = Path("frontend/src/styles.css").read_text(encoding="utf-8")
+
+    assert "DateRangeFilter" in app
+    assert "feedDateFilter" in app
+    assert "savedDateFilter" in app
+    assert "posted_from" in app
+    assert "posted_to" in app
+    assert 'type="checkbox"' in app
+    assert 'type="date"' in app
+    assert "disabled={!value.enabled}" in app
+    assert "date-filter" in styles

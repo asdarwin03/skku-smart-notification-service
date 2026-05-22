@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from datetime import date
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -79,8 +80,13 @@ def tags(user: User = Depends(auth_service.require_user)):
 
 
 @app.get("/api/notices")
-def notices(filter: str = "interest", user: User = Depends(auth_service.require_user)):
-    return {"items": notice_service.list_feed(user, filter)}
+def notices(
+    filter: str = "interest",
+    posted_from: date | None = None,
+    posted_to: date | None = None,
+    user: User = Depends(auth_service.require_user),
+):
+    return {"items": notice_service.list_feed(user, filter, posted_from, posted_to)}
 
 
 @app.get("/api/notices/{notice_id}")
@@ -110,8 +116,12 @@ def search(q: str, source_id: str | None = None, deadline: str | None = None, us
 
 
 @app.get("/api/bookmarks")
-def bookmarks(user: User = Depends(auth_service.require_user)):
-    return {"items": notice_service.list_saved(user)}
+def bookmarks(
+    posted_from: date | None = None,
+    posted_to: date | None = None,
+    user: User = Depends(auth_service.require_user),
+):
+    return {"items": notice_service.list_saved(user, posted_from, posted_to)}
 
 
 @app.get("/api/notifications")

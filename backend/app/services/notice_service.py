@@ -37,6 +37,14 @@ def _matches_tag_interest(notice: Notice, user: User) -> bool:
     return bool(set(notice.tags) & set(user.subscribed_tags))
 
 
+def _matches_posted_range(notice: Notice, posted_from: date | None, posted_to: date | None) -> bool:
+    if posted_from and notice.posted_at < posted_from:
+        return False
+    if posted_to and notice.posted_at > posted_to:
+        return False
+    return True
+
+
 def _matches_feed_filter(notice: Notice, user: User, filter_name: str) -> bool:
     if filter_name == "all":
         return True
@@ -51,10 +59,12 @@ def _matches_feed_filter(notice: Notice, user: User, filter_name: str) -> bool:
     return True
 
 
-def list_feed(user: User, filter_name: str = "interest") -> list[NoticeView]:
+def list_feed(user: User, filter_name: str = "interest", posted_from: date | None = None, posted_to: date | None = None) -> list[NoticeView]:
     results = []
     for notice in repository.list_notices():
         if not _matches_feed_filter(notice, user, filter_name):
+            continue
+        if not _matches_posted_range(notice, posted_from, posted_to):
             continue
         if is_expired(notice) and not user.app_settings.show_expired:
             continue
@@ -81,5 +91,11 @@ def toggle_deadline_alert(notice_id: str, user: User) -> dict:
     return {"notice_id": notice_id, "deadline_alert": enabled}
 
 
-def list_saved(user: User) -> list[NoticeView]:
-    return [to_notice_view(repository.get_notice(bookmark.notice_id), user) for bookmark in repository.list_bookmarks(user.id)]
+def list_saved(user: User, posted_from: date | None = None, posted_to: date | None = None) -> list[NoticeView]:
+    results = []
+    for bookmark in repository.list_bookmarks(user.id):
+        notice = repository.get_notice(bookmark.notice_id)
+        if not _matches_posted_range(notice, posted_from, posted_to):
+            continue
+        results.append(to_notice_view(notice, user))
+    return sorted(results, key=lambda item: item.posted_at, reverse=True)
