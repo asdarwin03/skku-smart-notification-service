@@ -11,12 +11,12 @@ const tabs = [
 ];
 const summaryLabels = ["핵심", "대상", "신청기간", "신청", "제출", "지원방법", "참석", "확인", "유의"];
 const feedFilters = [
-  ["deadline", "마감 임박"],
+  ["all", "전체"],
   ["interest", "구독학과+관심태그"],
   ["source-tag-interest", "구독학과 & 관심태그"],
   ["source-interest", "구독학과"],
   ["tag-interest", "관심태그"],
-  ["all", "전체"],
+  ["deadline", "마감 임박"],
   ["unread", "읽지 않음"]
 ];
 

@@ -140,3 +140,18 @@ def test_frontend_labels_unfiltered_feed_as_all_not_latest():
 
     assert '["all", "전체"]' in app
     assert '"최신"' not in app
+
+
+def test_frontend_feed_filters_are_ordered_for_scanning():
+    app = Path("frontend/src/App.jsx").read_text(encoding="utf-8")
+
+    expected = (
+        '["all", "전체"],\n'
+        '  ["interest", "구독학과+관심태그"],\n'
+        '  ["source-tag-interest", "구독학과 & 관심태그"],\n'
+        '  ["source-interest", "구독학과"],\n'
+        '  ["tag-interest", "관심태그"],\n'
+        '  ["deadline", "마감 임박"],\n'
+        '  ["unread", "읽지 않음"]'
+    )
+    assert expected in app
