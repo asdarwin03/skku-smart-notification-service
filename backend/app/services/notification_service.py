@@ -1,10 +1,19 @@
+from fastapi import HTTPException
+
 from .. import repository
 from ..models import Notification, NotificationView, User
 
 
 def list_user_notifications(user: User) -> list[NotificationView]:
     repository.sync_deadline_reminders(user.id)
-    views = [repository.to_notification_view(notification) for notification in repository.list_notifications(user.id)]
+    views = []
+    for notification in repository.list_notifications(user.id):
+        try:
+            views.append(repository.to_notification_view(notification))
+        except HTTPException as exc:
+            if exc.status_code != 404:
+                raise
+            repository.delete_notification(notification.id, user.id)
     return sorted(views, key=lambda item: item.sent_at, reverse=True)
 
 

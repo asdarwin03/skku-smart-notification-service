@@ -374,3 +374,21 @@ def test_notification_can_be_deleted():
     assert response.json()["deleted"] is True
     remaining = client.get("/api/notifications", headers=headers).json()["items"]
     assert notification["id"] not in {item["id"] for item in remaining}
+
+
+def test_stale_notification_references_are_ignored_and_removed():
+    headers = auth_headers()
+    repository.notifications["notif-stale"] = Notification(
+        id="notif-stale",
+        user_id=repository.get_user().id,
+        notice_id="missing-notice",
+        type="new_notice",
+        sent_at=datetime(2026, 5, 21, 9, 0, 0),
+        is_read=False,
+    )
+
+    response = client.get("/api/notifications", headers=headers)
+
+    assert response.status_code == 200
+    assert "notif-stale" not in {item["id"] for item in response.json()["items"]}
+    assert "notif-stale" not in repository.notifications
