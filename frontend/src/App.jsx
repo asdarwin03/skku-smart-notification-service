@@ -13,6 +13,7 @@ const summaryLabels = ["핵심", "대상", "신청기간", "신청", "제출", "
 const feedFilters = [
   ["deadline", "마감 임박"],
   ["interest", "구독학과+관심태그"],
+  ["source-tag-interest", "구독학과 & 관심태그"],
   ["source-interest", "구독학과"],
   ["tag-interest", "관심태그"],
   ["latest", "최신"],

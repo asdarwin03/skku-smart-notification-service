@@ -126,3 +126,10 @@ def test_frontend_toast_messages_auto_close_after_two_seconds():
     assert "toastTimer" in app
     assert "setMessage(\"\")" in app
     assert "2000" in app
+
+
+def test_frontend_exposes_source_and_tag_interest_filter():
+    app = Path("frontend/src/App.jsx").read_text(encoding="utf-8")
+
+    assert "source-tag-interest" in app
+    assert "구독학과 & 관심태그" in app

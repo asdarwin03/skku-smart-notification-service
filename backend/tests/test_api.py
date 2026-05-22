@@ -76,6 +76,14 @@ def setup_function():
                 posted_at="2026-05-09",
             ),
             CrawledNotice(
+                id="crawl-sw-course",
+                source_id="src-sw",
+                title="전공 로드맵 설명회 안내",
+                content="소프트웨어학과 전공 로드맵과 졸업 요건을 안내합니다.",
+                source_url="https://skb.skku.edu/cse/notice.do?mode=view&articleNo=217718",
+                posted_at="2026-05-08",
+            ),
+            CrawledNotice(
                 id="crawl-sw-expired",
                 source_id="src-sw",
                 title="졸업 심사 서류 제출 마감 안내",
@@ -180,6 +188,17 @@ def test_source_interest_feed_only_uses_subscribed_sources():
     assert source_ids <= {"src-sw", "src-global-business"}
     notice_ids = {notice["id"] for notice in response.json()["items"]}
     assert "crawl-humanities-ai" not in notice_ids
+
+
+def test_source_and_tag_interest_feed_requires_both_conditions():
+    response = client.get("/api/notices", params={"filter": "source-tag-interest"}, headers=auth_headers())
+
+    assert response.status_code == 200
+    notice_ids = {notice["id"] for notice in response.json()["items"]}
+    assert "crawl-sw-ai" in notice_ids
+    assert "crawl-gba-intern" in notice_ids
+    assert "crawl-humanities-ai" not in notice_ids
+    assert "crawl-sw-course" not in notice_ids
 
 
 def test_tag_interest_feed_only_uses_subscribed_tags():
