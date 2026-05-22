@@ -401,6 +401,9 @@ label,
 }
 .summary-row span {
   min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .summary-list.compact .summary-row:nth-child(n+4) {
   display: none;

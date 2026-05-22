@@ -31,6 +31,7 @@ def test_notice_card_displays_summary_without_dropping_first_line():
 
 def test_frontend_renders_structured_summary_rows():
     app = Path("frontend/src/App.jsx").read_text(encoding="utf-8")
+    styles = Path("frontend/src/styles.css").read_text(encoding="utf-8")
 
     assert "parseSummary" in app
     assert "SummaryBlock" in app
@@ -40,6 +41,8 @@ def test_frontend_renders_structured_summary_rows():
     assert "지원방법" in app
     assert "normalizeSummary" in app
     assert "핵심|대상|신청기간|신청|제출|지원방법|참석|확인|유의" in app
+    assert "overflow-wrap: anywhere" in styles
+    assert "word-break: break-word" in styles
 
 
 def test_frontend_api_client_falls_back_to_backend_port_for_preview_mode():
