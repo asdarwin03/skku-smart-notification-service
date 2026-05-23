@@ -6,7 +6,8 @@ from fastapi import HTTPException
 
 from .. import repository
 from ..models import Notice, NoticeView, User
-from .notice_service import is_expired, to_notice_view
+from .notice_status import is_expired, matches_posted_range
+from .notice_views import dedupe_notice_view_results, to_notice_view
 
 
 ADVANCED_OPERATORS = ("#", "&", "|", "!")
@@ -67,14 +68,6 @@ def _plain_query_score(notice: Notice, terms: list[str]) -> int:
     return score
 
 
-def _matches_posted_range(notice: Notice, posted_from: date | None, posted_to: date | None) -> bool:
-    if posted_from and notice.posted_at < posted_from:
-        return False
-    if posted_to and notice.posted_at > posted_to:
-        return False
-    return True
-
-
 def search(
     user: User,
     query: str,
@@ -96,7 +89,7 @@ def search(
             continue
         if deadline == "has_deadline" and notice.deadline is None:
             continue
-        if not _matches_posted_range(notice, posted_from, posted_to):
+        if not matches_posted_range(notice, posted_from, posted_to):
             continue
         if advanced:
             if _matches_query(notice, normalized):
@@ -105,4 +98,5 @@ def search(
         score = _plain_query_score(notice, plain_terms)
         if score and all(term.lower() in _haystack(notice) for term in plain_terms):
             results.append((score, to_notice_view(notice, user)))
-    return [item for _, item in sorted(results, key=lambda row: (row[0], row[1].posted_at), reverse=True)]
+    sorted_results = [item for _, item in sorted(results, key=lambda row: (row[0], row[1].posted_at), reverse=True)]
+    return dedupe_notice_view_results(sorted_results, user)

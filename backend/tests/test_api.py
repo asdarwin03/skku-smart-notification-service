@@ -65,7 +65,7 @@ def setup_function():
                 content="2026학년도 이공계 장학금 신청을 접수합니다. 등록금 지원 대상자는 서류를 제출해주세요.",
                 source_url="https://cscience.skku.edu/cscience/community/total_notice.do?mode=view&itemId=159391",
                 posted_at="2026-05-15",
-                deadline="2026-05-22",
+                deadline="2026-05-25",
             ),
             CrawledNotice(
                 id="crawl-sw-research",
@@ -220,6 +220,39 @@ def test_all_feed_includes_all_sources_not_only_subscriptions():
     assert "src-natural" in source_ids
 
 
+def test_sources_include_skku_main_notice_board():
+    response = client.get("/api/sources", headers=auth_headers())
+
+    assert response.status_code == 200
+    sources = {source["id"]: source for source in response.json()["items"]}
+    assert sources["src-skku-notice"]["name"] == "성균광장 공지사항"
+    assert sources["src-skku-notice"]["college"] == "성균관대학교"
+    assert sources["src-skku-notice"]["crawl_url"] == "https://www.skku.edu/skku/campus/skk_comm/notice01.do"
+
+
+def test_feed_deduplicates_similar_notices_within_current_filter():
+    upsert_crawled_notices(
+        [
+            CrawledNotice(
+                id="crawl-ee-ai-duplicate",
+                source_id="src-ee",
+                title="2026 AI 세미나 참가 신청 안내",
+                content="성균관대학교 소프트웨어융합대학에서 AI 연구 세미나를 개최합니다. 참가 신청은 5월 30일까지 가능합니다.",
+                source_url="https://eee.skku.edu/eee/notice.do?mode=view&articleNo=218019",
+                posted_at="2026-05-18",
+                deadline="2026-05-30",
+            )
+        ]
+    )
+
+    response = client.get("/api/notices", params={"filter": "all"}, headers=auth_headers())
+
+    assert response.status_code == 200
+    duplicate_titles = [notice for notice in response.json()["items"] if notice["title"] == "2026 AI 세미나 참가 신청 안내"]
+    assert len(duplicate_titles) == 1
+    assert {notice.source_id for notice in repository.list_notices() if notice.title == "2026 AI 세미나 참가 신청 안내"} == {"src-sw", "src-ee"}
+
+
 def test_feed_can_filter_by_posted_date_range():
     response = client.get(
         "/api/notices",
@@ -292,6 +325,28 @@ def test_search_can_filter_by_posted_date_range():
     assert "crawl-humanities-ai" not in notice_ids
 
 
+def test_search_deduplicates_similar_notices_within_results():
+    upsert_crawled_notices(
+        [
+            CrawledNotice(
+                id="crawl-ee-ai-duplicate",
+                source_id="src-ee",
+                title="2026 AI 세미나 참가 신청 안내",
+                content="성균관대학교 소프트웨어융합대학에서 AI 연구 세미나를 개최합니다. 참가 신청은 5월 30일까지 가능합니다.",
+                source_url="https://eee.skku.edu/eee/notice.do?mode=view&articleNo=218019",
+                posted_at="2026-05-18",
+                deadline="2026-05-30",
+            )
+        ]
+    )
+
+    response = client.get("/api/search", params={"q": "AI 세미나"}, headers=auth_headers())
+
+    assert response.status_code == 200
+    duplicate_titles = [notice for notice in response.json()["items"] if notice["title"] == "2026 AI 세미나 참가 신청 안내"]
+    assert len(duplicate_titles) == 1
+
+
 def test_search_rejects_empty_query():
     response = client.get("/api/search", params={"q": "   "}, headers=auth_headers())
     assert response.status_code == 400
@@ -357,7 +412,7 @@ def test_deadline_alert_creates_deadline_reminder_notification():
     notifications = client.get("/api/notifications", headers=headers).json()["items"]
     reminder = next(item for item in notifications if item["notice_id"] == notice_id and item["type"] == "deadline_reminder")
     assert reminder["notice_title"] == "이공계 장학금 신청 공지"
-    assert reminder["notice_deadline"] == "2026-05-22"
+    assert reminder["notice_deadline"] == "2026-05-25"
 
 
 def test_notification_can_be_marked_read():

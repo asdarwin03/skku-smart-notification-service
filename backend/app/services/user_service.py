@@ -6,7 +6,7 @@ from ..models import AppSettingsUpdate, NotificationSettings, NotificationSettin
 
 def _validate_sources(source_ids: list[str]) -> None:
     if not source_ids:
-        raise HTTPException(status_code=400, detail="최소 1개 이상의 구독학과를 선택해야 합니다.")
+        raise HTTPException(status_code=400, detail="최소 1개 이상의 구독게시판을 선택해야 합니다.")
     known = {source.id for source in repository.list_sources()}
     if any(source_id not in known for source_id in source_ids):
         raise HTTPException(status_code=400, detail="알 수 없는 구독 출처가 포함되어 있습니다.")
