@@ -30,7 +30,7 @@ def setup_function():
                 content="해외 기업 인턴십, 채용 상담, 취업 특강을 진행합니다.",
                 source_url="https://skb.skku.edu/gba/notice.do?mode=view&articleNo=217359",
                 posted_at="2026-05-14",
-                deadline="2026-05-27",
+                deadline="2026-06-10",
             ),
             CrawledNotice(
                 id="crawl-ee-capstone",
