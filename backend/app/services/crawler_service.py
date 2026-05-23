@@ -17,7 +17,17 @@ SHORT_DATE_RE = re.compile(
     r"(?<!\d)(?P<month>\d{1,2})\s*[./월]\s*(?P<day>\d{1,2})"
     r"(?:\s*일)?(?:\s*\([^)]+\))?(?:\s*(?P<time>\d{1,2}:\d{2}))?"
 )
-CONTENT_SELECTORS = [".board-view-content-wrap", ".board-view-content", ".view-content", ".board_view_content", ".viewCont", "article"]
+URL_RE = re.compile(r"https?://[^\s<>()]+")
+CONTENT_SELECTORS = [
+    ".board_view .board-write-box dd",
+    ".board-write-box dd",
+    ".board-view-content-wrap",
+    ".board-view-content",
+    ".view-content",
+    ".board_view_content",
+    ".viewCont",
+    "article",
+]
 ALLOWED_TAGS = {
     "a",
     "b",
@@ -151,13 +161,51 @@ def _date_after_range_marker(text: str, posted_at: date) -> date | None:
     return None
 
 
+def _extract_board_view_title(soup: BeautifulSoup) -> str:
+    title_cell = soup.select_one(".board_view thead th")
+    if not title_cell:
+        return ""
+
+    parts = []
+    for selector in [".category", ".ellipsis"]:
+        node = title_cell.select_one(selector)
+        if node:
+            text = _clean(node.get_text(" "))
+            if text:
+                parts.append(text)
+    if parts:
+        return " ".join(parts)
+
+    fragment = BeautifulSoup(str(title_cell), "html.parser")
+    for node in fragment.select(".date, input"):
+        node.decompose()
+    return _clean(fragment.get_text(" "))
+
+
+def _extract_title_from_page_title(soup: BeautifulSoup) -> str:
+    if not soup.title:
+        return ""
+    page_title = _clean(soup.title.get_text(" "))
+    match = re.search(r"공지사항\s*게시판읽기\s*\(\s*(.*?)\s*\)\s*\|", page_title)
+    if match:
+        return _clean(match.group(1))
+    return page_title
+
+
 def _extract_title(soup: BeautifulSoup) -> str:
-    for selector in ["h4", "h3", ".board-view-title", ".view-title", "title"]:
+    board_view_title = _extract_board_view_title(soup)
+    if board_view_title:
+        return board_view_title
+
+    for selector in [".board-view-title", ".view-title", ".board-view-title-wrap h4", "h4", "h3"]:
         node = soup.select_one(selector)
         if node:
             title = _clean(node.get_text(" "))
             if title:
                 return title
+    page_title = _extract_title_from_page_title(soup)
+    if page_title:
+        return page_title
     return "제목 없는 공지"
 
 
@@ -182,6 +230,7 @@ def _content_node(soup: BeautifulSoup):
 
 def _sanitize_content_html(node, base_url: str) -> str:
     fragment = BeautifulSoup(str(node), "html.parser")
+    _format_pre_blocks(fragment)
     for tag in list(fragment.find_all(True)):
         if tag.name not in ALLOWED_TAGS:
             tag.unwrap()
@@ -205,6 +254,37 @@ def _sanitize_content_html(node, base_url: str) -> str:
             tag.attrs["rel"] = "noopener noreferrer"
     _wrap_loose_text_lines(fragment)
     return str(fragment)
+
+
+def _format_pre_blocks(fragment: BeautifulSoup) -> None:
+    for pre in list(fragment.find_all("pre")):
+        wrapper = fragment.new_tag("div")
+        wrapper.attrs["class"] = "skku-preformatted-notice"
+        raw_lines = str(pre.get_text()).replace("\r", "\n").split("\n")
+        lines = [_clean(line) for line in raw_lines]
+        lines = [line for line in lines if line]
+        for line in lines:
+            paragraph = fragment.new_tag("p")
+            _append_linkified_text(fragment, paragraph, line)
+            wrapper.append(paragraph)
+        pre.replace_with(wrapper)
+
+
+def _append_linkified_text(fragment: BeautifulSoup, parent, text: str) -> None:
+    cursor = 0
+    for match in URL_RE.finditer(text):
+        if match.start() > cursor:
+            parent.append(NavigableString(text[cursor : match.start()]))
+        url = match.group(0).rstrip(".,")
+        trailing = match.group(0)[len(url) :]
+        anchor = fragment.new_tag("a", href=url)
+        anchor.string = url
+        parent.append(anchor)
+        if trailing:
+            parent.append(NavigableString(trailing))
+        cursor = match.end()
+    if cursor < len(text):
+        parent.append(NavigableString(text[cursor:]))
 
 
 def _wrap_loose_text_lines(fragment: BeautifulSoup) -> None:

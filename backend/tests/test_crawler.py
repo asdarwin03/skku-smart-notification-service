@@ -20,6 +20,14 @@ SKKU_INTEGRATION_LIST_HTML = """
 </body></html>
 """
 
+SKKU_MAIN_NOTICE_LIST_HTML = """
+<html><body>
+  <a href="/skku/campus/skk_comm/notice01.do?article.offset=0&amp;articleLimit=10&amp;articleNo=25102&amp;mode=view">
+    [채용/모집] 성균관대학교 경기 RISE 사업단 전담직원 모집
+  </a>
+</body></html>
+"""
+
 
 DETAIL_HTML = """
 <html><body>
@@ -48,6 +56,50 @@ SKKU_INTEGRATION_DETAIL_HTML = """
 </body></html>
 """
 
+SKKU_MAIN_NOTICE_DETAIL_HTML = """
+<html>
+  <head>
+    <title>공지사항 게시판읽기 ( [10-15분 이내 소요/2000원_선착순 모집: 집에서 편하게 언어학 실험 하고 기프티콘 받자] ) | 성균관대학교</title>
+  </head>
+  <body>
+    <a href="#jwxe_main_content">본문 바로가기</a>
+    <nav>주메뉴 바로가기 서브메뉴 바로가기 ENG 발전기금 KingoGPT</nav>
+    <h4>학생지원</h4>
+    <div id="jwxe_main_content" class="content">
+      <table class="board_view">
+        <thead>
+          <tr>
+            <th scope="col">
+              <span class="category">[채용/모집]</span>
+              <em class="ellipsis">[10-15분 이내 소요/2000원_선착순 모집: 집에서 편하게 언어학 실험 하고 기프티콘 받자]</em>
+              <span class="date">최종 수정일 : 2026.05.22</span>
+              <input id="expireDt" type="hidden" value="2026-06-05" />
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <div class="boardView_txtWrap">김나연 SNS 공유 : 첨부파일 ( 0 )</div>
+              <dl class="board-write-box board-write-box-v03">
+                <dt class="hide replyNone">게시글 내용</dt>
+                <dd>
+                  <pre class="pre">[선착순 모집: 집에서 편하게 언어학 실험 하고 기프티콘 받자]
+
+성균관대학교 영어영문학과 Language and Cognition Lab에서 국제공동연구를 진행하고 있습니다.
+참여를 희망하시는 분께서는 해당 구글폼을 작성해 주세요.
+https://docs.google.com/forms/d/e/example/viewform</pre>
+                </dd>
+              </dl>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </body>
+</html>
+"""
+
 
 def test_parse_notice_links_from_skku_board_html():
     links = parse_notice_links(LIST_HTML, "https://skb.skku.edu/cse/notice.do?mode=list")
@@ -63,6 +115,14 @@ def test_parse_notice_links_from_current_skku_integration_board_html():
 
     assert links == [
         "https://cscience.skku.edu/cscience/community/total_notice.do?mode=view&link=null&viewBoardId=138880&itemId=159367&article.offset=0&articleLimit=10"
+    ]
+
+
+def test_parse_notice_links_from_skku_main_notice_board_html():
+    links = parse_notice_links(SKKU_MAIN_NOTICE_LIST_HTML, "https://www.skku.edu/skku/campus/skk_comm/notice01.do")
+
+    assert links == [
+        "https://www.skku.edu/skku/campus/skk_comm/notice01.do?article.offset=0&articleLimit=10&articleNo=25102&mode=view"
     ]
 
 
@@ -165,6 +225,37 @@ def test_parse_notice_detail_extracts_current_skku_view_content():
     assert notice.posted_at == date(2026, 5, 20)
     assert notice.content == "2026학년도 여름 계절학기 공학기초수학 교과목 수강 인원 증원을 안내합니다."
     assert "board-view-content-wrap" in notice.content_html
+
+
+def test_parse_notice_detail_extracts_skku_main_notice_board_view_without_navigation():
+    notice = parse_notice_detail(
+        SKKU_MAIN_NOTICE_DETAIL_HTML,
+        source_id="src-skku-notice",
+        source_url="https://www.skku.edu/skku/campus/skk_comm/notice01.do?articleNo=137291&mode=view",
+    )
+
+    assert notice.title == "[채용/모집] [10-15분 이내 소요/2000원_선착순 모집: 집에서 편하게 언어학 실험 하고 기프티콘 받자]"
+    assert notice.posted_at == date(2026, 5, 22)
+    assert "성균관대학교 영어영문학과" in notice.content
+    assert "본문 바로가기" not in notice.content
+    assert "주메뉴 바로가기" not in notice.content
+    assert "학생지원" not in notice.content
+    assert "SNS 공유" not in notice.content
+
+
+def test_parse_notice_detail_formats_skku_main_notice_pre_content():
+    notice = parse_notice_detail(
+        SKKU_MAIN_NOTICE_DETAIL_HTML,
+        source_id="src-skku-notice",
+        source_url="https://www.skku.edu/skku/campus/skk_comm/notice01.do?articleNo=137291&mode=view",
+    )
+
+    assert "<pre" not in notice.content_html
+    assert '<div class="skku-preformatted-notice">' in notice.content_html
+    assert "<p>[선착순 모집: 집에서 편하게 언어학 실험 하고 기프티콘 받자]</p>" in notice.content_html
+    assert "<p>성균관대학교 영어영문학과 Language and Cognition Lab에서 국제공동연구를 진행하고 있습니다.</p>" in notice.content_html
+    assert 'href="https://docs.google.com/forms/d/e/example/viewform"' in notice.content_html
+    assert ">https://docs.google.com/forms/d/e/example/viewform</a>" in notice.content_html
 
 
 def test_crawler_service_fetches_list_and_detail_pages():

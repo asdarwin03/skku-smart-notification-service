@@ -9,6 +9,7 @@ NOW = datetime(2026, 5, 20, 9, 0, 0)
 
 def seed_sources() -> list[Source]:
     return [
+        Source(id="src-skku-notice", name="성균광장 공지사항", college="성균관대학교", crawl_url="https://www.skku.edu/skku/campus/skk_comm/notice01.do"),
         Source(id="src-sw", name="소프트웨어학과", college="소프트웨어융합대학", crawl_url="https://skb.skku.edu/cse/notice.do?mode=list"),
         Source(id="src-global-business", name="글로벌경영학과", college="경영대학", crawl_url="https://skb.skku.edu/gba/notice.do?mode=list"),
         Source(id="src-ee", name="전자전기공학부", college="정보통신대학", crawl_url="https://eee.skku.edu/eee/notice.do?mode=list"),
@@ -23,7 +24,7 @@ def seed_user() -> User:
         name="Local Student",
         department="소프트웨어학과",
         college="소프트웨어융합대학",
-        subscribed_sources=["src-sw", "src-global-business"],
+        subscribed_sources=["src-skku-notice", "src-sw", "src-global-business"],
         subscribed_tags=["AI", "취업·인턴", "연구·학술"],
         created_at=NOW,
     )
