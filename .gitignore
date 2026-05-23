@@ -12,5 +12,6 @@ venv/
 .env.*
 !.env.example
 .worktrees/
+docs/superpowers/
 backend/storage/*.json
 !backend/storage/.gitkeep
