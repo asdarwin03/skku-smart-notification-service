@@ -14,10 +14,11 @@ DATE_RANGE_RE = re.compile(
     r"(?P<end>\d{1,2}[./-]\d{1,2}(?:\([^)]+\))?)(?:\s*(?P<time>\d{1,2}:\d{2}))?"
 )
 DATE_UNTIL_RE = re.compile(r"(?P<date>\d{1,2}월\s*\d{1,2}일|\d{1,2}[./-]\d{1,2})(?:까지|마감)")
-TARGET_RE = re.compile(r"(?:대상|지원\s*대상)\s*[:：]\s*(?P<target>.*?)(?=\s*(?:신청\s*기간|모집\s*기간|기간|제출|신청|$))")
+TARGET_RE = re.compile(r"(?:대상|지원\s*대상)\s*[:：]\s*(?P<target>.*?)(?=\s*(?:핵심|신청\s*기간|모집\s*기간|기간|제출|신청|참석|확인|유의|$))")
 ACTION_RE = re.compile(r"(?P<action>[^.。!?]*?(?:제출|신청|지원|등록|확인|참석|접수)[^。.!?]*?)(?:[.。!?]|$)")
 CAUTION_RE = re.compile(r"(?:유의|주의|참고|비고)\s*[:：]\s*(?P<caution>.*)$")
 APPLICATION_PERIOD_WORDS = ["신청기간", "신청 기간", "모집기간", "모집 기간", "접수기간", "접수 기간", "지원기간", "지원 기간", "제출기간", "제출 기간"]
+LECTURE_WORDS = ["강연", "특강", "세미나", "콜로키움", "설명회", "포럼", "워크숍"]
 SUMMARY_LABELS = "핵심|대상|신청기간|신청|제출|지원방법|참석|확인|유의"
 SUMMARY_PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "notice_summary.md"
 
@@ -47,6 +48,62 @@ def _topic_from_title(title: str) -> str:
     topic = CATEGORY_PREFIX_RE.sub("", _clean(title))
     topic = YEAR_PREFIX_RE.sub("", topic).strip()
     return topic or _clean(title)
+
+
+def _strip_trailing_field(text: str) -> str:
+    return re.split(r"\s+(?:대상|신청\s*기간|모집\s*기간|신청|제출|지원방법|참석|확인|유의|주의|참고)\s*[:：]", text, maxsplit=1)[0].strip()
+
+
+def _extract_labeled_value(content: str, labels: list[str], stop_labels: list[str] | None = None) -> str | None:
+    clean = _clean(content)
+    label_pattern = "|".join(re.escape(label) for label in labels)
+    stop_pattern = "|".join(re.escape(label) for label in (stop_labels or ["강연자", "연사", "발표자", "강사", "강연 주제", "주제", "대상", "신청", "참석", "유의", "주의", "참고"]))
+    match = re.search(rf"(?:{label_pattern})\s*[:：]\s*(?P<value>.*?)(?=\s*(?:{stop_pattern})\s*[:：]|$)", clean)
+    if not match:
+        return None
+    value = _strip_trailing_field(match.group("value")).strip(" .。")
+    return value or None
+
+
+def _without_target_text(candidate: str, target: str | None) -> str:
+    if not target:
+        return candidate
+    cleaned = _clean(candidate.replace(target, ""))
+    cleaned = re.sub(r"^(?:대상|지원\s*대상)\s*[:：]\s*", "", cleaned).strip()
+    return cleaned or candidate
+
+
+def _core_from_content(title: str, content: str) -> str:
+    clean_content = _clean(content)
+    target = _extract_target(clean_content)
+    labeled_core = _extract_labeled_value(clean_content, ["핵심", "주요 내용", "내용", "개요"])
+    if labeled_core:
+        return _without_target_text(labeled_core, target)
+
+    speaker = _extract_labeled_value(clean_content, ["강연자", "연사", "발표자", "강사"])
+    subject = _extract_labeled_value(clean_content, ["강연 주제", "주제", "강연내용", "강연 내용"])
+    if speaker and subject:
+        speaker_text = speaker
+        if speaker_text.endswith("자"):
+            speaker_text = f"{speaker_text}가"
+        elif not speaker_text.endswith(("가", "이")):
+            speaker_text = f"{speaker_text}가"
+        return _without_target_text(f"{speaker_text} {subject}을 다룹니다.", target)
+    if subject and any(word in title + clean_content for word in LECTURE_WORDS):
+        return _without_target_text(subject, target)
+
+    sentences = [sentence.strip() for sentence in re.split(r"(?<=[.!?。])\s+", clean_content) if sentence.strip()]
+    title_topic = _topic_from_title(title)
+    for sentence in sentences:
+        candidate = re.sub(r"^(?:핵심|내용|개요|공지)\s*[:：]\s*", "", sentence).strip()
+        if not candidate:
+            continue
+        if title_topic and (candidate == title_topic or title_topic in candidate[: len(title_topic) + 8]):
+            continue
+        if any(word in candidate for word in ["신청기간", "신청 기간", "모집기간", "모집 기간", "대상:", "유의:"]):
+            continue
+        return _without_target_text(candidate[:100], target)
+    return title_topic
 
 
 def _compact_range(match: re.Match[str]) -> str:
@@ -92,7 +149,7 @@ def _action_label(title: str, content: str, action: str, period: str | None = No
         return "확인"
     if "제출" in text or "서류" in text:
         return "제출"
-    if any(word in text for word in ["채용", "지원서", "지원"]):
+    if any(word in text for word in ["채용", "지원서", "지원자", "지원방법", "지원 방법"]):
         return "지원방법"
     if period and re.search(r"(신청\s*기간|모집\s*기간|접수\s*기간)", content):
         return "신청기간"
@@ -139,6 +196,8 @@ def _extract_action(title: str, content: str, period: str | None) -> str:
         action = re.sub(r"^(?:대상|신청\s*기간|모집\s*기간)\s*[:：]\s*", "", action).strip()
         action = re.sub(r"^(?:모집|채용)\s+", "", action).strip()
         if action and "기간" not in action:
+            if any(word in title + content for word in LECTURE_WORDS) and any(word in action for word in ["강연자", "강연 주제", "주제"]):
+                return "공지 내용 확인"
             if "확인" in action and not any(word in action for word in ["신청", "지원", "접수", "제출", "등록"]):
                 return "공지 내용 확인"
             return action.replace("하세요", "").strip()
@@ -158,7 +217,7 @@ def _extract_caution(content: str) -> str:
 
 def _structured_lines(topic: str, content: str, period: str | None = None, deadline: str | None = None) -> list[str]:
     clean_content = _clean(content)
-    lines = [f"핵심: [{topic}]"]
+    lines = [f"핵심: [{_core_from_content(topic, clean_content)}]"]
     target = _extract_target(clean_content)
     lines.append(f"대상: [{target or '해당 공지 확인'}]")
     action = _extract_action(topic, clean_content, period or deadline)
@@ -193,8 +252,8 @@ def _fallback_summary(title: str, content: str) -> str:
     if first_sentence:
         action = _extract_action(topic, clean_content, None)
         label = _action_label(title, clean_content, action)
-        return f"핵심: [{topic}]\n대상: [해당 공지 확인]\n{label}: [{action}]\n유의: [{first_sentence[:100]}]"
-    return f"핵심: [{topic[:100]}]\n대상: [해당 공지 확인]\n확인: [공지 내용 확인]\n유의: [해당 없음]"
+        return f"핵심: [{_core_from_content(topic, clean_content)}]\n대상: [해당 공지 확인]\n{label}: [{action}]\n유의: [{first_sentence[:100]}]"
+    return f"핵심: [{_core_from_content(topic, clean_content)[:100]}]\n대상: [해당 공지 확인]\n확인: [공지 내용 확인]\n유의: [해당 없음]"
 
 
 def summarize_notice(title: str, content: str, client=None, settings: AISettings | None = None) -> str:

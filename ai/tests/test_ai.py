@@ -12,7 +12,7 @@ def test_summarize_notice_returns_korean_summary_lines():
         "성균관대학교 소프트웨어융합대학에서 AI 연구 세미나를 개최합니다. 참가 신청은 5월 30일까지 가능합니다.",
     )
 
-    assert "AI 세미나" in summary
+    assert "AI 연구 세미나" in summary
     assert len([line for line in summary.splitlines() if line.strip()]) == 4
 
 
@@ -78,6 +78,28 @@ def test_summarize_notice_uses_context_specific_action_label():
     assert "할일:" not in summary
 
 
+def test_summarize_notice_core_uses_content_specific_lecture_information():
+    summary = summarize_notice(
+        '[행사/세미나] 글로벌 IT전문가와 광고인의 만남 시즌2',
+        "강연자: 일한이홈 변재경 개발자 강연 주제: 테크 기업들의 지원 환경과 제언. 대상: 모든 학생 참석: 5월 27일 12:00~13:00",
+    )
+
+    assert "핵심: [일한이홈 변재경 개발자가 테크 기업들의 지원 환경과 제언을 다룹니다.]" in summary
+    assert "글로벌 IT전문가와 광고인의 만남 시즌2" not in summary.splitlines()[0]
+
+
+def test_summarize_notice_keeps_core_and_target_distinct():
+    summary = summarize_notice(
+        "[행사/세미나] AI 연구 세미나 참가 신청 안내",
+        "대상: AI에 관심 있는 학생 핵심: RAG 아키텍처와 LLM 파인튜닝 실습 중심 특강 신청: 5월 30일까지 온라인 신청",
+    )
+
+    lines = summary.splitlines()
+    assert lines[0] == "핵심: [RAG 아키텍처와 LLM 파인튜닝 실습 중심 특강]"
+    assert lines[1] == "대상: [AI에 관심 있는 학생]"
+    assert "AI에 관심 있는 학생" not in lines[0]
+
+
 def test_summary_prompt_file_defines_structured_bracket_format():
     prompt = load_summary_prompt()
 
@@ -87,6 +109,9 @@ def test_summary_prompt_file_defines_structured_bracket_format():
     assert "할일: [" not in prompt
     assert "유의: [" in prompt
     assert "Do not produce a free-form paragraph" in prompt
+    assert "The 핵심 field must not merely restate the title" in prompt
+    assert "lectures or seminars, prefer speaker names" in prompt
+    assert "Do not repeat 대상 information in 핵심" in prompt
 
 
 def test_normalize_summary_format_splits_inline_labels():
@@ -170,7 +195,7 @@ def test_summarize_notice_falls_back_when_llm_fails():
         settings=settings,
     )
 
-    assert summary == "핵심: [AI 세미나 참가 신청 안내]\n대상: [해당 공지 확인]\n신청: [공지 내용 확인 후 신청]\n유의: [성균관대학교 소프트웨어융합대학에서 AI 연구 세미나를 개최합니다.]"
+    assert summary == "핵심: [성균관대학교 소프트웨어융합대학에서 AI 연구 세미나를 개최합니다.]\n대상: [해당 공지 확인]\n신청: [공지 내용 확인 후 신청]\n유의: [성균관대학교 소프트웨어융합대학에서 AI 연구 세미나를 개최합니다.]"
 
 
 def test_classify_tags_uses_configured_llm_client_and_filters_unknown_tags():

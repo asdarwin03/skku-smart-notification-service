@@ -19,7 +19,11 @@ Allowed action labels:
 
 Rules:
 - Keep each bracket value concise.
-- Do not repeat the title verbatim unless it is already the clearest 핵심.
+- The 핵심 field must not merely restate the title. It should capture important body information that is hard to infer from the title alone.
+- Do not repeat 대상 information in 핵심. If a sentence contains both audience and content, put the audience only in 대상 and keep only the content, benefit, speaker, topic, role, or requirement in 핵심.
+- For lectures or seminars, prefer speaker names, affiliations, talk topics, or the distinctive lecture content in 핵심.
+- For hiring/recruitment, scholarships, contests, or applications, prefer eligibility, benefit, role, selection condition, or concrete program content in 핵심.
+- Do not put generic phrases such as "참가 신청 안내", "모집 안내", or "설명회 개최" in 핵심 when a more specific body detail exists.
 - Use exactly one action label between 대상 and 유의. Prefer 신청기간 for application/recruitment periods, 신청 for form/link application, 제출 for required document submission, 지원방법 for hiring/recruiting application methods, 참석 for events, and 확인 when there is no concrete action.
 - Use 신청기간 only when the notice explicitly says the date range is an application, recruitment, reception, support, or submission period. Do not treat project dates, event dates, operation periods, education periods, or activity periods as 신청기간.
 - Mention a deadline only when the notice explicitly marks it as a deadline or as an application/recruitment/reception/support/submission period. If the date meaning is unclear, omit the date and use 확인.
